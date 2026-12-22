@@ -1,10 +1,14 @@
-.PHONY: install data lint format test check
+.PHONY: install data notebook lint format test check
 
 install:
 	python -m pip install -e ".[dev]"
 
 data:
 	python -m bikeops.ingestion.download
+
+notebook:
+	python -m pip install -e ".[notebook]"
+	jupyter nbconvert --to notebook --execute --inplace notebooks/01_exploration.ipynb
 
 lint:
 	ruff check .

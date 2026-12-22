@@ -17,6 +17,11 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
 ]
+notebook = [
+    "ipykernel>=6",
+    "matplotlib>=3.8",
+    "nbconvert>=7",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

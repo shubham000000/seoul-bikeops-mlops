@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 1.** Ingestion and the first tests are in. The sections below marked *planned* are not built yet.
+> **Status: Day 2.** Ingestion, its tests and the exploratory analysis are in. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -25,6 +25,7 @@ python3.11 -m venv .venv && source .venv/bin/activate
 make install   # package + dev tools (ruff, pytest)
 make data
 make check     # lint + tests
+make notebook  # optional: re-run the exploratory analysis
 ```
 
 ## Design decisions
@@ -38,6 +39,7 @@ make check     # lint + tests
 | Stage | Tools | State |
 |---|---|---|
 | Ingestion, checksum-verified | pandas | ✅ done |
+| Exploratory analysis ([notebook](notebooks/01_exploration.ipynb)) | matplotlib | ✅ done |
 | Data validation | Pandera | planned |
 | Data and pipeline versioning | DVC | planned |
 | Features and training | scikit-learn, XGBoost, SHAP | planned |

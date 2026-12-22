@@ -12,6 +12,10 @@ split:
   test: 0.15
 features:
   lags_hours: [1, 24, 168]
-  rolling_windows_hours: [24, 168]
+  rolling_windows_hours: [6, 24, 168]
+  # target_hour: observed weather stands in for a forecast. lagged: last observation available
+  weather: target_hour
+forecast:
+  horizons_hours: [1, 24]
 baseline:
   seasonal_period_hours: 168

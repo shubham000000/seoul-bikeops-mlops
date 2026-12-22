@@ -17,6 +17,7 @@ htmlcov/
 /data/raw/*
 /data/processed/*
 /data/reference/*
+/data/quarantine/
 !/data/**/.gitkeep
 mlruns/
 mlartifacts/

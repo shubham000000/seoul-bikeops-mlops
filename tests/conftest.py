@@ -28,3 +28,17 @@ def write_csv(path: Path, header: str = HEADER, rows: list[str] = ROWS) -> Path:
 @pytest.fixture
 def sample_csv(tmp_path: Path) -> Path:
     return write_csv(tmp_path / "sample.csv")
+
+
+def hourly_rows(n: int = 48) -> list[str]:
+    """A valid raw batch: ``n`` consecutive hours from 1 December 2017."""
+    return [
+        f"{1 + i // 24:02d}/12/2017,{200 + i},{i % 24},-5.2,37,2.2,2000,-17.6,0,0,0,"
+        "Winter,No Holiday,Yes"
+        for i in range(n)
+    ]
+
+
+@pytest.fixture
+def valid_csv(tmp_path: Path) -> Path:
+    return write_csv(tmp_path / "valid.csv", rows=hourly_rows())

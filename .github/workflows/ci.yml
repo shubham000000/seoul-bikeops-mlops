@@ -22,4 +22,6 @@ jobs:
       - run: ruff format --check .
       - name: Download dataset (checksum-verified)
         run: python -m bikeops.ingestion.download
+      - name: Validate dataset
+        run: python -m bikeops.validation.run
       - run: pytest --cov --cov-report=term-missing

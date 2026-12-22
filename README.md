@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 2.** Ingestion, its tests and the exploratory analysis are in. The sections below marked *planned* are not built yet.
+> **Status: Day 3.** Ingestion, exploratory analysis and data validation are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -24,12 +24,14 @@ make data   # downloads it and verifies its SHA-256
 python3.11 -m venv .venv && source .venv/bin/activate
 make install   # package + dev tools (ruff, pytest)
 make data
+make validate  # check data quality; bad batches go to data/quarantine/
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
 ```
 
 ## Design decisions
 
+- **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
 - **Chronological 70 / 15 / 15 split.** Rows are never shuffled.
 - **Seasonal-naive baseline.** Demand from the same hour a week earlier. Any model has to beat it.
 - **No leakage.** Lags (1, 24 and 168 h) are shifted, and rolling statistics are computed on the shifted series.
@@ -40,7 +42,7 @@ make notebook  # optional: re-run the exploratory analysis
 |---|---|---|
 | Ingestion, checksum-verified | pandas | ✅ done |
 | Exploratory analysis ([notebook](notebooks/01_exploration.ipynb)) | matplotlib | ✅ done |
-| Data validation | Pandera | planned |
+| Data validation with quarantine | Pandera | ✅ done |
 | Data and pipeline versioning | DVC | planned |
 | Features and training | scikit-learn, XGBoost, SHAP | planned |
 | Experiment tracking and registry (champion/challenger, rollback) | MLflow | planned |

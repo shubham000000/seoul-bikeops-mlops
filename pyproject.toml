@@ -9,6 +9,8 @@ dependencies = [
     "pandas>=2.1",
     "numpy>=1.26,<2",
     "certifi",
+    "pandera[pandas]>=0.24",
+    "pyyaml>=6",
 ]
 
 [project.optional-dependencies]

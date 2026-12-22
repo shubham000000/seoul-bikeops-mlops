@@ -20,4 +20,6 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
+      - name: Download dataset (checksum-verified)
+        run: python -m bikeops.ingestion.download
       - run: pytest --cov --cov-report=term-missing

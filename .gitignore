@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+
+# Data and artifacts: versioned with DVC, not git
+/data/raw/*
+/data/processed/*
+/data/reference/*
+!/data/**/.gitkeep
+mlruns/
+mlartifacts/
+models/
+*.joblib
+*.pkl
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

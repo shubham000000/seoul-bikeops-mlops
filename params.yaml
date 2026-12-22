@@ -1,0 +1,13 @@
+# Single source of truth for pipeline parameters (read by DVC and the code).
+data:
+  raw_path: data/raw/seoul_bike_data.csv
+split:
+  # chronological, never shuffled
+  train: 0.70
+  validation: 0.15
+  test: 0.15
+features:
+  lags_hours: [1, 24, 168]
+  rolling_windows_hours: [24, 168]
+baseline:
+  seasonal_period_hours: 168

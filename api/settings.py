@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,5 +13,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # without a token, administrative operations are switched off
     admin_token: SecretStr | None = None
+    # a folder made by `make export`. Unset: read the MLflow registry directly
+    champions_dir: Path | None = None
     # without a database, forecasts are served but not saved
     database_url: SecretStr | None = None

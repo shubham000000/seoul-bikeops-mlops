@@ -1,11 +1,12 @@
 """Everything the API does, without any HTTP."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pandas as pd
 
-from bikeops.inference.champions import Champion, load_champion
+from bikeops.inference.champions import Champion
 from bikeops.inference.history import HOUR, History
 
 log = logging.getLogger("bikeops.api")
@@ -39,9 +40,9 @@ class ForecastService:
         self.history = history
         self.champions = champions or {}
 
-    def load_models(self, experiment: str, horizons: list[int]) -> None:
+    def load_models(self, load: Callable[[], dict[int, Champion]]) -> None:
         """Load all champions, then switch to them at once; on failure the old ones stay."""
-        self.champions = {h: load_champion(experiment, h) for h in horizons}
+        self.champions = load()
         log.info(
             "models loaded",
             extra={"fields": {c.name: c.version for c in self.champions.values()}},

@@ -78,8 +78,8 @@ stages:
       nfiles: 3
     - path: src/bikeops/training
       hash: md5
-      md5: bfc90068122691f1f27ea0d57f8f4b60.dir
-      size: 18001
+      md5: e8ee644fa14f98421206672f407bdf8e.dir
+      size: 18076
       nfiles: 6
     - path: src/bikeops/validation
       hash: md5
@@ -188,8 +188,8 @@ stages:
       nfiles: 3
     - path: src/bikeops/training
       hash: md5
-      md5: bfc90068122691f1f27ea0d57f8f4b60.dir
-      size: 18001
+      md5: e8ee644fa14f98421206672f407bdf8e.dir
+      size: 18076
       nfiles: 6
     - path: src/bikeops/validation
       hash: md5

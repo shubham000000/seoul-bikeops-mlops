@@ -37,6 +37,12 @@ tracking:
   experiment: bike-demand
   database: mlflow.db
   artifacts: mlartifacts
+registry:
+  # a challenger must cut validation MAE by at least this much, or changing models is not worth it
+  min_champion_improvement: 0.01
+  min_baseline_improvement: 0.10
+  # and may not be much worse in the hours that matter most
+  max_peak_regression: 0.05
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

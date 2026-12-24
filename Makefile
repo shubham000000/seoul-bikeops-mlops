@@ -1,4 +1,4 @@
-.PHONY: install pipeline data validate train mlflow notebook lint format test check
+.PHONY: install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -18,6 +18,24 @@ validate:
 
 train: validate
 	python -m bikeops.training.train
+
+# which model version serves predictions; add HORIZON=24 to act on one model only
+H = $(if $(HORIZON),--horizon $(HORIZON))
+registry:
+	python -m bikeops.registry.cli status $(H)
+
+register:
+	python -m bikeops.registry.cli register $(H)
+
+evaluate:
+	python -m bikeops.registry.cli evaluate $(H)
+
+promote:
+	python -m bikeops.registry.cli promote $(H)
+
+# make rollback HORIZON=24 REASON="errors doubled after release"
+rollback:
+	python -m bikeops.registry.cli rollback $(H) --reason "$(REASON)"
 
 # port 5000 is taken by AirPlay on macOS
 mlflow:

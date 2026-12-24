@@ -1,6 +1,8 @@
 import json
 import logging
+from dataclasses import replace
 
+import mlflow
 import numpy as np
 import pandas as pd
 import pytest
@@ -12,7 +14,7 @@ from api.schemas import EXAMPLE_WEATHER
 from api.settings import Settings
 from bikeops.config import load_params
 from bikeops.features import TARGET, FeatureConfig
-from bikeops.inference.champions import Champion, load_champion
+from bikeops.inference.champions import Champion, export, load_champion, load_exported
 from bikeops.inference.history import History
 from bikeops.inference.service import ForecastService
 from bikeops.ingestion import load_raw
@@ -225,3 +227,39 @@ def test_champion_is_loaded_from_the_registry(train):
     assert loaded.config == FeatureConfig.from_params(load_params(), 24)
     out = loaded.predict(pd.DataFrame({"lag_24h": [150.0]}))
     assert out["forecast"].item() == pytest.approx(150)
+
+
+def test_exported_champions_serve_without_the_registry(train, tmp_path, df, monkeypatch):
+    train(100)
+    registry = Registry(NAME, load_params()["registry"])
+    registry.register_latest()
+    registry.promote()
+    original, folder = load_champion("bike-demand", 24), tmp_path / "with space" / "out"
+    export({24: original}, folder)
+    export({24: original}, folder)  # again, as after a promotion of only the other model
+
+    mlflow.set_tracking_uri("http://127.0.0.1:1")  # nothing listens there
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:1")
+    copy = load_exported(folder)[24]
+    assert copy.details() == original.details()
+    x = pd.DataFrame({"lag_24h": [150.0]})
+    pd.testing.assert_frame_equal(copy.predict(x), original.predict(x))
+
+    with TestClient(create_app(settings=Settings(champions_dir=folder))) as client:
+        assert client.get("/api/v1/model").json()["models"][0]["run_id"] == original.run_id
+
+
+def test_a_broken_copy_does_not_replace_the_exported_champions(train, tmp_path):
+    train(100)
+    registry = Registry(NAME, load_params()["registry"])
+    registry.register_latest()
+    registry.promote()
+    good = load_champion("bike-demand", 24)
+    export({24: good}, tmp_path / "out")
+    index = (tmp_path / "out" / "champions.json").read_text()
+    broken = tmp_path / "out" / f"{NAME}-other"
+    broken.mkdir()
+    (broken / "MLmodel").write_text("flavors: {}")
+    with pytest.raises(mlflow.MlflowException):
+        export({24: replace(good, run_id="other")}, tmp_path / "out")
+    assert (tmp_path / "out" / "champions.json").read_text() == index

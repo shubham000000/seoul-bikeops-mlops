@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 10.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API and a prediction history in PostgreSQL are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 11.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL and a Docker Compose setup are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -44,6 +44,9 @@ make install   # package + dev tools (ruff, pytest)
 make pipeline  # download, validate, train; about two minutes the first time
 make register  # the newest models become challengers
 make promote   # they become champions if they pass every gate
+make up        # API and database in Docker, http://127.0.0.1:8000/docs
+
+# or, for development, the API outside Docker:
 make db        # start PostgreSQL in Docker, to save forecasts (optional)
 make actuals   # load the real demand, to score them
 make api       # serve the champions; docs at http://127.0.0.1:8000/docs
@@ -157,6 +160,28 @@ Limits: it replays history up to 30 November 2018, assumes the service is open, 
 
 `/api/v1/forecast` is a demonstration and is not saved. The database password in `docker-compose.yml` is a local default, and the port only accepts connections from the same computer.
 
+## Running in containers
+
+`make up` exports the champions, builds the image and starts three services:
+
+```
+db (PostgreSQL) → setup (migrations, actual demand; runs once) → api
+```
+
+| Command | What it does |
+|---|---|
+| `make up` | start everything and wait until the API is ready |
+| `python scripts/smoke_test.py` | ask for a forecast, check that it was saved and scored |
+| `make deploy` | serve the new champions after `make promote` or `make rollback` |
+| `make down` | stop; saved forecasts are kept |
+
+- **Models are mounted, not baked in.** `make export` copies the champions into `models/champions/` and switches an index file last, so a reader never sees half an update. A promotion or rollback needs no new image, and serving does not depend on MLflow being up.
+- **Same versions everywhere.** `constraints.txt` pins every package for training, the image and CI.
+- **Least privilege.** The API runs as an ordinary user on a read-only file system without Linux capabilities, sees data and models read-only, and has a memory limit.
+- **Checked on every pull request.** CI trains the models on a clean machine, passes them through the gates, starts the containers and runs the smoke test.
+
+`make deploy` restarts the API, so it is unavailable for some seconds. `POST /api/v1/model/reload` switches without a restart, if `BIKEOPS_ADMIN_TOKEN` is set.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -184,7 +209,9 @@ Limits: it replays history up to 30 November 2018, assumes the service is open, 
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |
-| Containers and CI/CD | Docker Compose, GitHub Actions | CI ✅, rest planned |
+| Containers | Docker Compose | ✅ done |
+| CI: tests, and the full system in containers | GitHub Actions | ✅ done |
+| CD: publish and deploy the image | GitHub Actions | planned |
 
 ## Repository layout
 

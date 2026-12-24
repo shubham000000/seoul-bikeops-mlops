@@ -1,8 +1,8 @@
-.PHONY: db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
-	python -m pip install --prefer-binary -e ".[dev]"
+	python -m pip install --prefer-binary -e ".[dev]" -c constraints.txt
 	./scripts/fix_macos_openmp.sh
 
 # only what changed is re-run; `dvc push` then backs up data and models
@@ -40,6 +40,28 @@ rollback:
 # local default only; override in the environment for anything else
 BIKEOPS_DATABASE_URL ?= postgresql+psycopg://bikeops:bikeops@127.0.0.1:5432/bikeops
 export BIKEOPS_DATABASE_URL
+
+# the whole system in Docker; the API is on port 8000 (API_PORT=8001 make up to change it)
+up: export
+	docker compose up -d --build --wait api
+
+# stops the containers; saved forecasts stay in the db-data volume
+down:
+	docker compose down
+
+# copy the current champions to where the containers read them
+export:
+	python -m bikeops.inference.champions
+
+# after `make promote` or `make rollback`: serve the new champions
+deploy: export
+	docker compose restart api
+	docker compose up -d --wait api
+
+# record the versions in use, after changing dependencies on purpose
+constraints:
+	(head -1 constraints.txt; python -m pip list --exclude-editable --format=freeze | grep -vE '^(pip|setuptools|wheel)==') > constraints.tmp
+	mv constraints.tmp constraints.txt
 
 # start PostgreSQL in Docker and bring its tables up to date
 db:

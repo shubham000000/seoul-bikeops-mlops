@@ -44,6 +44,8 @@ registry:
   # and may not be much worse in the hours that matter most
   max_peak_regression: 0.05
 serving:
+  # copies of the champions, for containers
+  champions_dir: models/champions
   # terciles of hourly rentals in the training period, open hours only
   demand_levels: { medium_from: 240, high_from: 745 }
 evaluation:

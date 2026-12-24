@@ -1,0 +1,11 @@
+# only what the image needs; everything else (data, models, .env, .git) stays out
+*
+!src
+!api
+!migrations
+!alembic.ini
+!params.yaml
+!pyproject.toml
+!constraints.txt
+**/__pycache__
+**/*.egg-info

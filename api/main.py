@@ -13,9 +13,9 @@ from api.settings import Settings
 from bikeops import __version__
 from bikeops.config import load_params
 from bikeops.database.store import PredictionStore
+from bikeops.inference.champions import load_exported, load_from_registry
 from bikeops.inference.history import History
 from bikeops.inference.service import ForecastService
-from bikeops.training.tracking import configure
 from bikeops.training.train import load_processed
 
 log = logging.getLogger("bikeops.api")
@@ -28,8 +28,8 @@ def create_app(service: ForecastService | None = None, settings: Settings | None
     setup_logging(settings.log_level)
 
     def load_models(target: ForecastService) -> None:
-        configure(params)
-        target.load_models(params["tracking"]["experiment"], params["forecast"]["horizons_hours"])
+        folder = settings.champions_dir
+        target.load_models(lambda: load_exported(folder) if folder else load_from_registry(params))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

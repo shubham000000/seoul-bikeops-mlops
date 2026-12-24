@@ -1,5 +1,22 @@
-# `make db` starts PostgreSQL for local development. The password is only a local default, and
-# the port is reachable from this computer only.
+# `make up` starts everything; `make db` starts only PostgreSQL, for working outside Docker.
+# Ports are reachable from this computer only, and the password is only a local default.
+x-app: &app
+  image: seoul-bikeops:local
+  build: .
+  environment:
+    BIKEOPS_DATABASE_URL: postgresql+psycopg://bikeops:${POSTGRES_PASSWORD:-bikeops}@db:5432/bikeops
+    BIKEOPS_CHAMPIONS_DIR: /app/models/champions
+    BIKEOPS_ADMIN_TOKEN: ${BIKEOPS_ADMIN_TOKEN:-}
+    BIKEOPS_LOG_LEVEL: ${BIKEOPS_LOG_LEVEL:-INFO}
+  volumes:
+    - ./data/processed:/app/data/processed:ro
+    - ./models/champions:/app/models/champions:ro
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1g
+
 services:
   db:
     image: postgres:17-alpine
@@ -8,7 +25,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bikeops}
       POSTGRES_DB: bikeops
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -17,6 +34,23 @@ services:
       timeout: 3s
       retries: 30
     mem_limit: 256m
+    restart: unless-stopped
+
+  # runs once: create or update the tables, load the actual demand
+  setup:
+    <<: *app
+    command: ["sh", "-c", "alembic upgrade head && python -m bikeops.database.actuals"]
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    restart: unless-stopped
 
 volumes:
   db-data:

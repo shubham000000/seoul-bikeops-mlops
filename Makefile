@@ -1,7 +1,8 @@
-.PHONY: install data validate train notebook lint format test check
+.PHONY: install data validate train mlflow notebook lint format test check
 
+# the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
-	python -m pip install -e ".[dev]"
+	python -m pip install --prefer-binary -e ".[dev]"
 	./scripts/fix_macos_openmp.sh
 
 data:
@@ -12,6 +13,11 @@ validate:
 
 train: validate
 	python -m bikeops.training.train
+
+# port 5000 is taken by AirPlay on macOS
+mlflow:
+	MLFLOW_DISABLE_TELEMETRY=true mlflow ui --backend-store-uri sqlite:///mlflow.db \
+		--host 127.0.0.1 --port 5001 --workers 1
 
 notebook:
 	python -m pip install -e ".[notebook]"

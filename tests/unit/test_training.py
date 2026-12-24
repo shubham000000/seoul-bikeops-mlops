@@ -111,12 +111,14 @@ def small_params() -> dict:
 def test_training_end_to_end_ignores_closed_hours_and_is_reproducible(df, small_params):
     df.loc[650:660, "is_functioning_day"] = False
     df.loc[650:660, TARGET] = 0
-    report, artifact = train_horizon(df, 24, small_params)
+    report, artifact, trials = train_horizon(df, 24, small_params)
     winner = report["test"][report["winner"]]
     assert winner["hours"] == len(df) - 612 - 11
     assert 0 <= winner["interval_coverage"] <= 1
     assert artifact["features"] == list(artifact["model"].feature_names_in_)
+    stages = [t.stage for t in trials]
+    assert (stages.count("tuning"), stages.count("validation")) == (2, 6)
     # the last label known when the first test forecast was made
     assert artifact["trained_until"] == df["timestamp"][612 - 24]
-    again, _ = train_horizon(df, 24, small_params)
+    again, *_ = train_horizon(df, 24, small_params)
     assert rounded(again) == rounded(report)

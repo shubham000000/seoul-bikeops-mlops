@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 5.** Ingestion, exploratory analysis, data validation, features and model training are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 6.** Ingestion, exploratory analysis, data validation, features, model training and experiment tracking are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -44,9 +44,24 @@ make install   # package + dev tools (ruff, pytest)
 make data
 make validate  # check data quality; bad batches go to data/quarantine/
 make train     # tune, compare, evaluate; about a minute on a laptop
+make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
 ```
+
+## Experiment tracking
+
+Every `make train` is recorded in MLflow, in a local SQLite database (`mlflow.db`, not committed). There is one experiment per horizon. Each training run is a parent run, with a child run for every tuning trial, model and baseline.
+
+| Question | Where the answer is |
+|---|---|
+| Which code? | `git_commit`, and `git_dirty` if there were uncommitted changes |
+| Which data? | `data_sha256` of the validated dataset |
+| Which settings and features? | run parameters, `params.yaml`, `features.json` |
+| How good? | validation and test metrics, next to the best baseline |
+| Which model? | the logged model, with its input schema, package versions and prediction interval |
+
+Test metrics appear only on the parent run, so candidates cannot be picked by their test score. Set `MLFLOW_TRACKING_URI` to use a shared server instead. MLflow's usage reporting is switched off.
 
 ## Design decisions
 
@@ -67,7 +82,8 @@ make notebook  # optional: re-run the exploratory analysis
 | Features, leakage-tested | pandas | ✅ done |
 | Training and evaluation | scikit-learn, XGBoost | ✅ done |
 | Explainability | SHAP | planned |
-| Experiment tracking and registry (champion/challenger, rollback) | MLflow | planned |
+| Experiment tracking | MLflow | ✅ done |
+| Model registry (champion/challenger, rollback) | MLflow | planned |
 | Orchestration | Prefect | planned |
 | Serving, prediction logging | FastAPI, PostgreSQL, SQLAlchemy, Alembic | planned |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |

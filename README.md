@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 9.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry and a prediction API are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 10.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API and a prediction history in PostgreSQL are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -44,6 +44,8 @@ make install   # package + dev tools (ruff, pytest)
 make pipeline  # download, validate, train; about two minutes the first time
 make register  # the newest models become challengers
 make promote   # they become champions if they pass every gate
+make db        # start PostgreSQL in Docker, to save forecasts (optional)
+make actuals   # load the real demand, to score them
 make api       # serve the champions; docs at http://127.0.0.1:8000/docs
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
@@ -124,6 +126,8 @@ A champion and challenger scored on different data are refused as not comparable
 | POST | `/api/v1/predict` | forecast one hour |
 | POST | `/api/v1/predict/batch` | forecast up to 100 hours |
 | GET | `/api/v1/forecast` | the next 24 hours, from any past moment |
+| GET | `/api/v1/predictions` | newest saved forecasts, with the actual demand once known |
+| GET | `/api/v1/performance` | error of the saved forecasts, per model version |
 | GET | `/api/v1/model` | versions being served, with their test scores |
 | POST | `/api/v1/model/reload` | switch to the current champions (needs `BIKEOPS_ADMIN_TOKEN`) |
 
@@ -138,9 +142,20 @@ curl -X POST http://127.0.0.1:8000/api/v1/predict -H 'Content-Type: application/
 - **No peeking.** Everything after the moment a forecast is made is cut off before features are computed, also for requests about the past.
 - **Failures are contained.** Without a model the service starts, stays live and reports that it is not ready. A failed reload keeps the old models.
 - **Traceable.** Every answer carries a request ID, which also appears in the JSON logs, and the version of the model that made it.
-- **Latency:** median 23 ms and 95th percentile 31 ms for single requests sent one after another, on a 2018-era dual-core laptop. Load testing is planned.
+- **Latency:** median 41 ms and 95th percentile 56 ms for single requests sent one after another with saving switched on, on a 2018-era dual-core laptop that also runs the database. Load testing is planned.
 
 Limits: it replays history up to 30 November 2018, assumes the service is open, and has no rate limiting yet.
+
+## Prediction history
+
+`make db` starts PostgreSQL 17 in Docker and applies the Alembic migrations. Every forecast is then saved with its interval, inputs, model version and request ID. Actual demand goes into a second table, because it is only known later.
+
+- **The database is not a single point of failure.** Forecasts are saved after the answer is sent. If the database is down, forecasts continue, `/health/ready` reports `"prediction_log": "unavailable"`, and the unsaved rows are written to the log. Tested by stopping PostgreSQL while the API was running; it reconnected on its own.
+- **Each hour counts once.** `/api/v1/performance` uses only the latest forecast per hour and model version, so an hour requested often cannot dominate the average. Closed hours are left out.
+- **What it shows.** Replaying the test period through the API gives the same MAE as training (72.4 and 145.4). It also shows a negative bias: on average, forecasts are 23 bikes too low at 1 h and 82 too low at 24 h.
+- **Tests use a real PostgreSQL**, in CI too, and refuse to run on a database whose name does not end in `_test`.
+
+`/api/v1/forecast` is a demonstration and is not saved. The database password in `docker-compose.yml` is a local default, and the port only accepts connections from the same computer.
 
 ## Design decisions
 
@@ -165,7 +180,7 @@ Limits: it replays history up to 30 November 2018, assumes the service is open, 
 | Model registry (champion/challenger, rollback) | MLflow | ✅ done |
 | Orchestration | Prefect | planned |
 | Prediction API | FastAPI | ✅ done |
-| Prediction logging | PostgreSQL, SQLAlchemy, Alembic | planned |
+| Prediction history and scoring | PostgreSQL, SQLAlchemy, Alembic | ✅ done |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |

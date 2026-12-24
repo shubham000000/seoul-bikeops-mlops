@@ -11,3 +11,5 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # without a token, administrative operations are switched off
     admin_token: SecretStr | None = None
+    # without a database, forecasts are served but not saved
+    database_url: SecretStr | None = None

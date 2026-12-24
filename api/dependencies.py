@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.settings import Settings
+from bikeops.database.store import PredictionStore
 from bikeops.inference.service import ForecastService
 
 
@@ -12,11 +13,16 @@ def get_service(request: Request) -> ForecastService:
     return request.app.state.service
 
 
+def get_store(request: Request) -> PredictionStore | None:
+    return request.app.state.store
+
+
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
 Service = Annotated[ForecastService, Depends(get_service)]
+Store = Annotated[PredictionStore | None, Depends(get_store)]
 bearer = HTTPBearer(auto_error=False)
 
 

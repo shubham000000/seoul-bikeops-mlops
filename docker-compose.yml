@@ -1,0 +1,22 @@
+# `make db` starts PostgreSQL for local development. The password is only a local default, and
+# the port is reachable from this computer only.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bikeops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bikeops}
+      POSTGRES_DB: bikeops
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bikeops -d bikeops"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+volumes:
+  db-data:

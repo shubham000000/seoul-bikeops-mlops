@@ -11,6 +11,16 @@ permissions:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: bikeops
+          POSTGRES_PASSWORD: bikeops
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://bikeops:bikeops@127.0.0.1:5432/bikeops_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -1,10 +1,11 @@
+import logging
 import time
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Query, Request
 
-from api.dependencies import Service
+from api.dependencies import Service, Store
 from api.schemas import (
     SEOUL,
     BatchRequest,
@@ -17,9 +18,11 @@ from api.schemas import (
     SeoulHour,
     to_dataset_time,
 )
+from bikeops.database.store import PredictionStore
 from bikeops.inference.service import Forecast
 
 router = APIRouter(prefix="/api/v1", tags=["predictions"])
+log = logging.getLogger("bikeops.api")
 
 
 def render(forecast: Forecast, levels: dict[str, float]) -> Prediction:
@@ -39,25 +42,74 @@ def render(forecast: Forecast, levels: dict[str, float]) -> Prediction:
     )
 
 
+def save(
+    store: PredictionStore | None,
+    forecasts: list[Forecast],
+    predictions: list[Prediction],
+    request_id: str,
+) -> None:
+    """Runs after the answer was sent: a slow or absent database must not cost a forecast."""
+    if store is None:
+        return
+    rows = [
+        {
+            "prediction_id": p.prediction_id,
+            "request_id": request_id,
+            "forecast_time": p.forecast_time,
+            "horizon_hours": p.horizon_hours,
+            "predicted": f.predicted,
+            "lower": f.lower,
+            "upper": f.upper,
+            "model_name": p.model_name,
+            "model_version": p.model_version,
+            "is_holiday": f.query.is_holiday,
+            "weather": f.query.weather,
+        }
+        for f, p in zip(forecasts, predictions, strict=True)
+    ]
+    try:
+        store.save_predictions(rows)
+    except Exception as exc:
+        # the rows go to the log, so they can still be recovered
+        log.error(
+            "predictions not saved",
+            extra={"fields": {"cause": type(exc).__name__, "request_id": request_id, "rows": rows}},
+        )
+
+
 def elapsed_ms(started: float) -> float:
     return round((time.perf_counter() - started) * 1000, 1)
 
 
 @router.post("/predict")
-def predict(body: PredictRequest, service: Service, request: Request) -> PredictResponse:
+def predict(
+    body: PredictRequest,
+    service: Service,
+    store: Store,
+    request: Request,
+    tasks: BackgroundTasks,
+) -> PredictResponse:
     """Forecast one hour. Past demand is looked up; send the weather forecast for that hour."""
     started = time.perf_counter()
     (forecast,) = service.forecast([body.to_query()])
     prediction = render(forecast, request.app.state.demand_levels)
+    tasks.add_task(save, store, [forecast], [prediction], request.state.request_id)
     return PredictResponse(**prediction.model_dump(), latency_ms=elapsed_ms(started))
 
 
 @router.post("/predict/batch")
-def predict_batch(body: BatchRequest, service: Service, request: Request) -> BatchResponse:
+def predict_batch(
+    body: BatchRequest,
+    service: Service,
+    store: Store,
+    request: Request,
+    tasks: BackgroundTasks,
+) -> BatchResponse:
     """Forecast up to 100 hours. If one cannot be forecast, the whole batch is refused."""
     started = time.perf_counter()
     forecasts = service.forecast([r.to_query() for r in body.requests])
     predictions = [render(f, request.app.state.demand_levels) for f in forecasts]
+    tasks.add_task(save, store, forecasts, predictions, request.state.request_id)
     return BatchResponse(predictions=predictions, latency_ms=elapsed_ms(started))
 
 
@@ -69,7 +121,7 @@ def forecast(
         SeoulHour | None, Query(description="Default: a day before the end.")
     ] = None,
 ) -> ForecastResponse:
-    """The next 24 hours, as if it were ``made_at``. A replay of historical data, not live."""
+    """The next 24 hours, as if it were ``made_at``. A replay of historical data; not saved."""
     now, forecasts = service.next_day(to_dataset_time(made_at) if made_at else None)
     return ForecastResponse(
         made_at=now.tz_localize(SEOUL).to_pydatetime(),

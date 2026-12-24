@@ -125,3 +125,36 @@ class ModelsResponse(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok", "ready"]
+
+
+class Readiness(Health):
+    prediction_log: Literal["ok", "unavailable", "off"]
+
+
+class SavedPrediction(BaseModel):
+    prediction_id: str
+    created_at: datetime
+    forecast_time: datetime
+    horizon_hours: int
+    predicted_rentals: int
+    prediction_interval: Interval
+    model_name: str
+    model_version: str
+    actual_rentals: int | None = Field(description="Empty until the actual demand is known.")
+
+
+class HistoryResponse(BaseModel):
+    predictions: list[SavedPrediction]
+
+
+class ModelPerformance(BaseModel):
+    model_name: str
+    model_version: str
+    hours: int
+    mae: float
+    bias: float = Field(description="Above zero: forecasts are too high on average.")
+    interval_coverage: float
+
+
+class PerformanceResponse(BaseModel):
+    models: list[ModelPerformance]

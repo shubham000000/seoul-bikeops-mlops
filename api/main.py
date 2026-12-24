@@ -8,10 +8,11 @@ from fastapi import FastAPI
 
 from api.errors import add_error_handlers
 from api.observability import add_request_logging, setup_logging
-from api.routes import health, models, predictions
+from api.routes import health, history, models, predictions
 from api.settings import Settings
 from bikeops import __version__
 from bikeops.config import load_params
+from bikeops.database.store import PredictionStore
 from bikeops.inference.history import History
 from bikeops.inference.service import ForecastService
 from bikeops.training.tracking import configure
@@ -44,6 +45,8 @@ def create_app(service: ForecastService | None = None, settings: Settings | None
             except Exception:
                 log.exception("models could not be loaded")
         yield
+        if app.state.store:
+            app.state.store.close()
         log.info("shutting down")
 
     app = FastAPI(
@@ -55,11 +58,13 @@ def create_app(service: ForecastService | None = None, settings: Settings | None
     )
     app.state.service = service or ForecastService()
     app.state.settings = settings
+    url = settings.database_url
+    app.state.store = PredictionStore.connect(url.get_secret_value()) if url else None
     app.state.demand_levels = params["serving"]["demand_levels"]
     app.state.load_models = load_models
     add_request_logging(app)
     add_error_handlers(app)
-    for router in (health.router, predictions.router, models.router):
+    for router in (health.router, predictions.router, history.router, models.router):
         app.include_router(router)
     return app
 

@@ -127,6 +127,7 @@ def log_training(
         mlflow.pyfunc.log_model(
             name="model",
             python_model=forecaster,
+            input_example=example,  # the registry uses it as a smoke test
             signature=mlflow.models.infer_signature(example, forecaster.predict(None, example)),
             pip_requirements=[f"{p}=={version(p)}" for p in PACKAGES],
         )

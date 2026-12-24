@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 7.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking and a reproducible DVC pipeline are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 8.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline and a model registry are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -42,6 +42,8 @@ Full metrics, including peak hours and weekends, are in [reports/](reports/).
 python3.11 -m venv .venv && source .venv/bin/activate
 make install   # package + dev tools (ruff, pytest)
 make pipeline  # download, validate, train; about two minutes the first time
+make register  # the newest models become challengers
+make promote   # they become champions if they pass every gate
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -79,6 +81,37 @@ Every training run is recorded in MLflow, in a local SQLite database (`mlflow.db
 
 Test metrics appear only on the parent run, so candidates cannot be picked by their test score. Set `MLFLOW_TRACKING_URI` to use a shared server instead. MLflow's usage reporting is switched off.
 
+## Model registry
+
+Each horizon has one registered model, whose versions carry aliases:
+
+| Alias | Meaning |
+|---|---|
+| `champion` | serves predictions |
+| `challenger` | newest trained model, waiting for a decision |
+| `previous` | the champion before this one, ready for rollback |
+
+```bash
+make register                # newest training run becomes the challenger
+make evaluate                # show the gates, move no alias
+make promote                 # a person approves; refused if any gate fails
+make rollback HORIZON=24 REASON="errors doubled after release"
+make registry                # list versions and aliases
+```
+
+A challenger is promoted only if it passes every gate:
+
+- **Traceable:** trained from committed code.
+- **Beats the baseline:** validation MAE at least 10% below the best naive forecast.
+- **Beats the champion:** at least 1% lower validation MAE, scored on the same data.
+- **Peak hours:** peak-hour MAE at most 5% worse than the champion's.
+- **Not rolled back before.**
+- **Smoke test:** the stored model loads and gives finite, ordered forecasts.
+
+The limits are in `params.yaml`. The gates use validation scores only: promoting by test score would gradually turn the test period into a second validation period. Promotion and rollback only move an alias, and the previous champion is smoke-tested before it is restored.
+
+A champion and challenger scored on different data are refused as not comparable. Scoring both again on new data comes with retraining, which is planned.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -99,7 +132,7 @@ Test metrics appear only on the parent run, so candidates cannot be picked by th
 | Training and evaluation | scikit-learn, XGBoost | ✅ done |
 | Explainability | SHAP | planned |
 | Experiment tracking | MLflow | ✅ done |
-| Model registry (champion/challenger, rollback) | MLflow | planned |
+| Model registry (champion/challenger, rollback) | MLflow | ✅ done |
 | Orchestration | Prefect | planned |
 | Serving, prediction logging | FastAPI, PostgreSQL, SQLAlchemy, Alembic | planned |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |

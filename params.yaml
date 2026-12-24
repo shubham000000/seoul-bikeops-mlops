@@ -48,6 +48,11 @@ serving:
   champions_dir: models/champions
   # terciles of hourly rentals in the training period, open hours only
   demand_levels: { medium_from: 240, high_from: 745 }
+orchestration:
+  timezone: Asia/Seoul
+  schedules:
+    refresh-data: "0 3 * * *" # every day at 03:00
+    train-challenger: "0 4 * * 1" # Mondays at 04:00
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

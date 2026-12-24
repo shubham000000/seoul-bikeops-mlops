@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 11.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL and a Docker Compose setup are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 12.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -50,6 +50,8 @@ make up        # API and database in Docker, http://127.0.0.1:8000/docs
 make db        # start PostgreSQL in Docker, to save forecasts (optional)
 make actuals   # load the real demand, to score them
 make api       # serve the champions; docs at http://127.0.0.1:8000/docs
+make refresh-data      # run one workflow now
+make train-challenger
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -182,6 +184,24 @@ db (PostgreSQL) → setup (migrations, actual demand; runs once) → api
 
 `make deploy` restarts the API, so it is unavailable for some seconds. `POST /api/v1/model/reload` switches without a restart, if `BIKEOPS_ADMIN_TOKEN` is set.
 
+## Scheduled workflows
+
+Two Prefect flows in [pipelines/flows.py](pipelines/flows.py):
+
+| Flow | Schedule (Seoul time) | Steps |
+|---|---|---|
+| `refresh-data` | every day, 03:00 | download → validate → save actual demand |
+| `train-challenger` | Mondays, 04:00 | download → validate → train both models → register → quality gates |
+
+Run one now with `make refresh-data` or `make train-challenger`. For the schedule, run `make prefect` (dashboard at <http://127.0.0.1:4200>) and, in a second terminal, `make schedule`.
+
+- **DVC decides what, Prefect decides when.** Each step runs its DVC stage, so unchanged work is skipped, and Prefect adds schedules, retries and a record of every run.
+- **Only failures that may pass are retried.** Downloads and database writes are; rejected data is not. A failed validation stops the flow before training.
+- **No automatic promotion.** A flow can prepare a challenger and report on the gates. A person runs `make promote`.
+- **No overlaps.** One run at a time, because DVC locks the repository.
+
+The dataset is a fixed historical file, so for now scheduled runs find nothing new and train nothing. The flows run on the computer where `make schedule` is running, and only while it is awake.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -203,7 +223,7 @@ db (PostgreSQL) → setup (migrations, actual demand; runs once) → api
 | Explainability | SHAP | planned |
 | Experiment tracking | MLflow | ✅ done |
 | Model registry (champion/challenger, rollback) | MLflow | ✅ done |
-| Orchestration | Prefect | planned |
+| Orchestration | Prefect | ✅ done |
 | Prediction API | FastAPI | ✅ done |
 | Prediction history and scoring | PostgreSQL, SQLAlchemy, Alembic | ✅ done |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |

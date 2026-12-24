@@ -1,6 +1,10 @@
 # Single source of truth for pipeline parameters (read by DVC and the code).
 data:
   raw_path: data/raw/seoul_bike_data.csv
+  processed_path: data/processed/bike_demand.csv
+  quarantine_dir: data/quarantine
+  # per weather column; the target and timestamp may never be missing
+  max_missing_fraction: 0.01
 split:
   # chronological, never shuffled
   train: 0.70

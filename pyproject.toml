@@ -11,6 +11,9 @@ dependencies = [
     "certifi",
     "pandera[pandas]>=0.24",
     "pyyaml>=6",
+    "scikit-learn>=1.5",
+    # 3.1+ needs a newer OpenMP than the one macOS users get from scikit-learn
+    "xgboost>=3.0,<3.1",
 ]
 
 [project.optional-dependencies]

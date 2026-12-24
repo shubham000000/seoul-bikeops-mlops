@@ -1,13 +1,17 @@
-.PHONY: install data validate notebook lint format test check
+.PHONY: install data validate train notebook lint format test check
 
 install:
 	python -m pip install -e ".[dev]"
+	./scripts/fix_macos_openmp.sh
 
 data:
 	python -m bikeops.ingestion.download
 
 validate:
 	python -m bikeops.validation.run
+
+train: validate
+	python -m bikeops.training.train
 
 notebook:
 	python -m pip install -e ".[notebook]"

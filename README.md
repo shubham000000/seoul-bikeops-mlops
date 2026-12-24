@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 4.** Ingestion, exploratory analysis, data validation and the feature module are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 5.** Ingestion, exploratory analysis, data validation, features and model training are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -18,6 +18,24 @@ make data   # downloads it and verifies its SHA-256
 
 **Historical replay, disclosed.** The dataset is historical: there is no live feed. The "production" parts of this project (scheduled scoring, monitoring and drift alerts) run on a simulated stream that replays the held-out months hour by hour, as if they were arriving now. Metrics reported for that stream describe the replay, not a live deployment.
 
+## Results
+
+Mean absolute error in bikes per hour on the held-out test period (7 October to 30 November 2018, 1,218 open hours). The test period played no part in choosing features, settings or the model.
+
+| Forecast | Best naive baseline | XGBoost, target-hour weather | XGBoost, only weather already observed |
+|---|---|---|---|
+| 1 hour ahead | 213.2 | **72.4** (−66%) | 66.3 (−69%) |
+| 24 hours ahead | 213.2 | **145.4** (−32%) | 223.5 (+5%, worse than the baseline) |
+
+How to read this:
+
+- **Target-hour weather is a best case.** The dataset has observed weather, not forecasts, so that column assumes a perfect weather forecast. The last column assumes no forecast at all. A live system would land somewhere between them.
+- **The day-ahead model needs a weather forecast.** Without one, repeating yesterday is slightly better.
+- **90% prediction intervals** covered 95.0% (1 h) and 87.4% (24 h) of test hours.
+- **One year of data.** Training covers winter to early autumn and the test is autumn only, so nothing here shows performance across years.
+
+Full metrics, including peak hours and weekends, are in [reports/](reports/).
+
 ## Quick start
 
 ```bash
@@ -25,6 +43,7 @@ python3.11 -m venv .venv && source .venv/bin/activate
 make install   # package + dev tools (ruff, pytest)
 make data
 make validate  # check data quality; bad batches go to data/quarantine/
+make train     # tune, compare, evaluate; about a minute on a laptop
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
 ```
@@ -33,7 +52,8 @@ make notebook  # optional: re-run the exploratory analysis
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
 - **Chronological 70 / 15 / 15 split.** Rows are never shuffled.
-- **Seasonal-naive baseline.** Demand from the same hour a week earlier. Any model has to beat it.
+- **Three naive baselines.** The latest known demand, the same hour yesterday and the same hour last week. Models are compared with the strongest of them, and CI fails if XGBoost does not beat every baseline by at least 10% on validation.
+- **Walk-forward tuning.** Settings are chosen on expanding windows inside the training period, with a gap for demand that would not be known yet.
 - **No leakage.** Every demand feature is shifted by the forecast horizon before it is aggregated. A test corrupts all data after the forecast time and checks that no feature changes.
 
 ## Roadmap
@@ -45,7 +65,8 @@ make notebook  # optional: re-run the exploratory analysis
 | Data validation with quarantine | Pandera | ✅ done |
 | Data and pipeline versioning | DVC | planned |
 | Features, leakage-tested | pandas | ✅ done |
-| Training | scikit-learn, XGBoost, SHAP | planned |
+| Training and evaluation | scikit-learn, XGBoost | ✅ done |
+| Explainability | SHAP | planned |
 | Experiment tracking and registry (champion/challenger, rollback) | MLflow | planned |
 | Orchestration | Prefect | planned |
 | Serving, prediction logging | FastAPI, PostgreSQL, SQLAlchemy, Alembic | planned |

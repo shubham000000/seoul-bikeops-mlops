@@ -66,11 +66,10 @@ stages:
       md5: e240bb1c831040e961f1ac6a36fdd714.dir
       size: 4210
       nfiles: 2
-    - path: src/bikeops/inference
+    - path: src/bikeops/inference/forecaster.py
       hash: md5
-      md5: 89cc14bea1a0ef524a0baadefe814d99.dir
+      md5: a43ecf46d10d3c0a721bcc3bde87a4ed
       size: 906
-      nfiles: 2
     - path: src/bikeops/ingestion
       hash: md5
       md5: 86d2867c6844cea6d6c6c9ec892eae63.dir
@@ -176,11 +175,10 @@ stages:
       md5: e240bb1c831040e961f1ac6a36fdd714.dir
       size: 4210
       nfiles: 2
-    - path: src/bikeops/inference
+    - path: src/bikeops/inference/forecaster.py
       hash: md5
-      md5: 89cc14bea1a0ef524a0baadefe814d99.dir
+      md5: a43ecf46d10d3c0a721bcc3bde87a4ed
       size: 906
-      nfiles: 2
     - path: src/bikeops/ingestion
       hash: md5
       md5: 86d2867c6844cea6d6c6c9ec892eae63.dir

@@ -1,0 +1,4 @@
+# never part of a stage's inputs
+__pycache__/
+*.pyc
+.DS_Store

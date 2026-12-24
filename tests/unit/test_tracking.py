@@ -140,5 +140,7 @@ def test_code_version_reports_uncommitted_changes(tmp_path):
     git("commit", "--allow-empty", "-m", "first")
     version = code_version(tmp_path)
     assert len(version["git_commit"]) == 40 and version["git_dirty"] == "false"
+    (tmp_path / "dvc.lock").write_text("x")  # written by the pipeline itself
+    assert code_version(tmp_path)["git_dirty"] == "false"
     (tmp_path / "new.txt").write_text("x")
     assert code_version(tmp_path)["git_dirty"] == "true"

@@ -1,0 +1,49 @@
+# `dvc repro` runs the stages whose code, data or parameters changed, and skips the rest.
+stages:
+  download:
+    cmd: python -m bikeops.ingestion.download
+    deps:
+      - src/bikeops/ingestion/download.py
+    outs:
+      - ${data.raw_path}
+
+  validate:
+    cmd: python -m bikeops.validation.run
+    deps:
+      - ${data.raw_path}
+      - src/bikeops/config.py
+      - src/bikeops/ingestion
+      - src/bikeops/validation
+    params:
+      - data
+    outs:
+      # persist: DVC must not delete the last good table before a new batch has passed
+      - ${data.processed_path}:
+          persist: true
+
+  train:
+    foreach: ${forecast.horizons_hours}
+    do:
+      cmd: python -m bikeops.training.train ${item}
+      deps:
+        - ${data.processed_path}
+        - src/bikeops/config.py
+        - src/bikeops/evaluation
+        - src/bikeops/features
+        - src/bikeops/inference
+        - src/bikeops/ingestion
+        - src/bikeops/training
+        - src/bikeops/validation
+      params:
+        - data
+        - split
+        - features
+        - training
+        - tracking
+        - evaluation
+      outs:
+        - models/model_${item}h.joblib
+      metrics:
+        # small and readable, so git keeps them instead of DVC
+        - reports/metrics_${item}h.json:
+            cache: false

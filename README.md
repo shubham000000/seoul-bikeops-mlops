@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 6.** Ingestion, exploratory analysis, data validation, features, model training and experiment tracking are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 7.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking and a reproducible DVC pipeline are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -41,17 +41,33 @@ Full metrics, including peak hours and weekends, are in [reports/](reports/).
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 make install   # package + dev tools (ruff, pytest)
-make data
-make validate  # check data quality; bad batches go to data/quarantine/
-make train     # tune, compare, evaluate; about a minute on a laptop
+make pipeline  # download, validate, train; about two minutes the first time
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
 ```
 
+## Reproducible pipeline
+
+`make pipeline` runs `dvc repro` on the stages in [dvc.yaml](dvc.yaml):
+
+```
+download → validate → train@1   (1 hour ahead)
+                    → train@24  (24 hours ahead)
+```
+
+- **Only what changed runs again.** Changing a model setting retrains the models but does not touch the data. With nothing changed, nothing runs, and no new MLflow run is recorded.
+- **Git and DVC share the work.** Git keeps the code, parameters, metrics and `dvc.lock`, which holds a hash of every input and output. DVC keeps the data and models themselves.
+- **Going back to an old version:** `git checkout <commit>`, then `dvc checkout`. If the files are no longer in the local cache, use `dvc pull`, or `dvc repro` to rebuild them.
+- **Checked:** a fresh clone, rebuilt on the same machine with the same package versions, produced byte-identical data and models.
+
+The DVC remote is a folder next to the repository (`../seoul-bikeops-dvc-remote`), which keeps the project at ₩0. It is not shared online, so a new clone uses `dvc repro` rather than `dvc pull`.
+
+Single steps can still be run directly with `make data`, `make validate` and `make train`. Afterwards, `make pipeline` brings `dvc.lock` up to date.
+
 ## Experiment tracking
 
-Every `make train` is recorded in MLflow, in a local SQLite database (`mlflow.db`, not committed). There is one experiment per horizon. Each training run is a parent run, with a child run for every tuning trial, model and baseline.
+Every training run is recorded in MLflow, in a local SQLite database (`mlflow.db`, not committed). There is one experiment per horizon. Each training run is a parent run, with a child run for every tuning trial, model and baseline.
 
 | Question | Where the answer is |
 |---|---|
@@ -78,7 +94,7 @@ Test metrics appear only on the parent run, so candidates cannot be picked by th
 | Ingestion, checksum-verified | pandas | ✅ done |
 | Exploratory analysis ([notebook](notebooks/01_exploration.ipynb)) | matplotlib | ✅ done |
 | Data validation with quarantine | Pandera | ✅ done |
-| Data and pipeline versioning | DVC | planned |
+| Data and pipeline versioning | DVC | ✅ done |
 | Features, leakage-tested | pandas | ✅ done |
 | Training and evaluation | scikit-learn, XGBoost | ✅ done |
 | Explainability | SHAP | planned |

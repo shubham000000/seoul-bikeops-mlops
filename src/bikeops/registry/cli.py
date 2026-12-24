@@ -10,7 +10,10 @@ All but rollback cover every horizon unless --horizon is given. Exit status 1 me
 """
 
 import argparse
+import logging
+import os
 import sys
+import warnings
 
 from bikeops.config import load_params
 from bikeops.registry.gates import Gate
@@ -65,6 +68,10 @@ def run(args: argparse.Namespace, registry: Registry) -> bool:
 
 def main(argv: list[str]) -> int:
     args = parse(argv)
+    # keep MLflow's progress bars and hints out of the gate results
+    os.environ.setdefault("MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR", "false")
+    logging.getLogger("mlflow").setLevel(logging.ERROR)
+    warnings.filterwarnings("ignore", module="mlflow")
     params = load_params()
     configure(params)
     ok = True

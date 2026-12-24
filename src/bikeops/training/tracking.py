@@ -23,6 +23,8 @@ from bikeops.config import ROOT  # noqa: E402
 from bikeops.features import TARGET  # noqa: E402
 from bikeops.inference.forecaster import DemandForecaster  # noqa: E402
 
+# written by the pipeline while it runs, so a change there is not a change of code
+PIPELINE_OUTPUTS = ["dvc.lock", "reports"]
 PACKAGES = ["mlflow", "numpy", "pandas", "scikit-learn", "xgboost"]
 
 
@@ -61,7 +63,8 @@ def code_version(root: Path = ROOT) -> dict[str, str]:
         ).stdout.strip()
 
     try:
-        dirty = bool(git("status", "--porcelain"))
+        ignored = [f":(exclude){path}" for path in PIPELINE_OUTPUTS]
+        dirty = bool(git("status", "--porcelain", "--", ".", *ignored))
         return {"git_commit": git("rev-parse", "HEAD"), "git_dirty": str(dirty).lower()}
     except (OSError, subprocess.CalledProcessError):
         return {"git_commit": "unknown", "git_dirty": "unknown"}

@@ -1,9 +1,14 @@
-.PHONY: install data validate train mlflow notebook lint format test check
+.PHONY: install pipeline data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
 	python -m pip install --prefer-binary -e ".[dev]"
 	./scripts/fix_macos_openmp.sh
+
+# only what changed is re-run; `dvc push` then backs up data and models
+pipeline:
+	dvc repro
+	dvc metrics diff
 
 data:
 	python -m bikeops.ingestion.download

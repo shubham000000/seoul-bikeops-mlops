@@ -30,7 +30,7 @@ stages:
         - src/bikeops/config.py
         - src/bikeops/evaluation
         - src/bikeops/features
-        - src/bikeops/inference
+        - src/bikeops/inference/forecaster.py
         - src/bikeops/ingestion
         - src/bikeops/training
         - src/bikeops/validation

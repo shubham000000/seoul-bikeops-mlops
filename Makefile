@@ -1,4 +1,4 @@
-.PHONY: install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -36,6 +36,10 @@ promote:
 # make rollback HORIZON=24 REASON="errors doubled after release"
 rollback:
 	python -m bikeops.registry.cli rollback $(H) --reason "$(REASON)"
+
+# interactive documentation: http://127.0.0.1:8000/docs
+api:
+	uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
 
 # port 5000 is taken by AirPlay on macOS
 mlflow:

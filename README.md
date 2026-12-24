@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 8.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline and a model registry are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 9.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry and a prediction API are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -44,6 +44,7 @@ make install   # package + dev tools (ruff, pytest)
 make pipeline  # download, validate, train; about two minutes the first time
 make register  # the newest models become challengers
 make promote   # they become champions if they pass every gate
+make api       # serve the champions; docs at http://127.0.0.1:8000/docs
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -112,6 +113,35 @@ The limits are in `params.yaml`. The gates use validation scores only: promoting
 
 A champion and challenger scored on different data are refused as not comparable. Scoring both again on new data comes with retraining, which is planned.
 
+## Prediction API
+
+`make api` serves the current champions, with interactive documentation at <http://127.0.0.1:8000/docs>.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health/live` | the process is running |
+| GET | `/health/ready` | models and history are loaded |
+| POST | `/api/v1/predict` | forecast one hour |
+| POST | `/api/v1/predict/batch` | forecast up to 100 hours |
+| GET | `/api/v1/forecast` | the next 24 hours, from any past moment |
+| GET | `/api/v1/model` | versions being served, with their test scores |
+| POST | `/api/v1/model/reload` | switch to the current champions (needs `BIKEOPS_ADMIN_TOKEN`) |
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/predict -H 'Content-Type: application/json' -d '{
+  "forecast_time": "2018-11-30T18:00:00+09:00", "horizon_hours": 24,
+  "weather": {"temperature_c": 6.5, "humidity_pct": 45, "wind_speed_ms": 1.4, "visibility_10m": 1800,
+              "dew_point_c": -4.6, "solar_radiation_mj_m2": 0, "rainfall_mm": 0, "snowfall_cm": 0}}'
+```
+
+- **No training-serving skew.** The caller sends only the time, the weather forecast and the holiday flag. Past demand is looked up, and training and serving share `build_features`. Tests compare the two, and sending all 1,218 test hours through the API reproduced the reported 24 h MAE of 145.4.
+- **No peeking.** Everything after the moment a forecast is made is cut off before features are computed, also for requests about the past.
+- **Failures are contained.** Without a model the service starts, stays live and reports that it is not ready. A failed reload keeps the old models.
+- **Traceable.** Every answer carries a request ID, which also appears in the JSON logs, and the version of the model that made it.
+- **Latency:** median 23 ms and 95th percentile 31 ms for single requests sent one after another, on a 2018-era dual-core laptop. Load testing is planned.
+
+Limits: it replays history up to 30 November 2018, assumes the service is open, and has no rate limiting yet.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -134,7 +164,8 @@ A champion and challenger scored on different data are refused as not comparable
 | Experiment tracking | MLflow | ✅ done |
 | Model registry (champion/challenger, rollback) | MLflow | ✅ done |
 | Orchestration | Prefect | planned |
-| Serving, prediction logging | FastAPI, PostgreSQL, SQLAlchemy, Alembic | planned |
+| Prediction API | FastAPI | ✅ done |
+| Prediction logging | PostgreSQL, SQLAlchemy, Alembic | planned |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |

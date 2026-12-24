@@ -43,6 +43,9 @@ registry:
   min_baseline_improvement: 0.10
   # and may not be much worse in the hours that matter most
   max_peak_regression: 0.05
+serving:
+  # terciles of hourly rentals in the training period, open hours only
+  demand_levels: { medium_from: 240, high_from: 745 }
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

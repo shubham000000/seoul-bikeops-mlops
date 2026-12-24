@@ -32,6 +32,11 @@ training:
     max_depth: [4, 6]
     min_child_weight: [1, 10]
     objective: ["reg:squarederror", "count:poisson"]
+tracking:
+  # one experiment per horizon, e.g. bike-demand-24h
+  experiment: bike-demand
+  database: mlflow.db
+  artifacts: mlartifacts
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

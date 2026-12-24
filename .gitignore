@@ -19,6 +19,7 @@ htmlcov/
 /data/reference/*
 /data/quarantine/
 !/data/**/.gitkeep
+mlflow.db*
 mlruns/
 mlartifacts/
 models/

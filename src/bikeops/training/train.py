@@ -15,6 +15,7 @@ Closed hours are neither trained on nor scored: demand is zero then by definitio
 import itertools
 import json
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,13 @@ from bikeops.features import TARGET, FeatureConfig, build_features
 from bikeops.training.baselines import all_baselines
 from bikeops.training.models import MODEL_NAMES, make_model
 from bikeops.training.split import split_points, walk_forward
+from bikeops.training.tracking import (
+    Trial,
+    code_version,
+    configure,
+    log_training,
+    select_experiment,
+)
 from bikeops.validation.schema import build_schema
 
 
@@ -63,14 +71,16 @@ class Problem:
         return regression_metrics(part[TARGET], forecast, part["timestamp"], self.peak_hours)
 
 
-def tune_xgboost(problem: Problem, train_end: int, params: dict[str, Any]) -> dict[str, Any]:
-    """Return the grid point with the lowest mean MAE over the walk-forward folds."""
+def tune_xgboost(
+    problem: Problem, train_end: int, params: dict[str, Any]
+) -> tuple[dict[str, Any], list[Trial]]:
+    """Return the grid point with the lowest mean MAE over the folds, and all trials."""
     cfg, wf = params["training"], params["training"]["walk_forward"]
     grid = cfg["xgboost_grid"]
-    results = []
+    trials = []
     for values in itertools.product(*grid.values()):
         settings = {**cfg["models"]["xgboost"], **dict(zip(grid, values, strict=True))}
-        maes = []
+        started, maes = time.perf_counter(), []
         for fit_rows, fold in walk_forward(
             train_end, wf["folds"], wf["fold_hours"], gap=problem.horizon - 1
         ):
@@ -78,14 +88,15 @@ def tune_xgboost(problem: Problem, train_end: int, params: dict[str, Any]) -> di
             problem.fit(model, problem.rows(0, len(fit_rows)))
             fold_rows = problem.rows(fold[0], fold[-1] + 1)
             maes.append(problem.score(problem.predict(model, fold_rows))["mae"])
-        results.append((float(np.mean(maes)), settings))
-    return min(results, key=lambda r: r[0])[1]
+        seconds = time.perf_counter() - started
+        trials.append(Trial("xgboost", "tuning", {"mae": float(np.mean(maes))}, seconds, settings))
+    return min(trials, key=lambda t: t.metrics["mae"]).settings, trials
 
 
 def train_horizon(
     df: pd.DataFrame, horizon: int, params: dict[str, Any]
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (report, artifact) for one horizon."""
+) -> tuple[dict[str, Any], dict[str, Any], list[Trial]]:
+    """Return (report, artifact, trials) for one horizon."""
     cfg, split, ev = params["training"], params["split"], params["evaluation"]
     val_start, test_start = split_points(len(df), split["train"], split["validation"])
     config = FeatureConfig.from_params(params, horizon)
@@ -95,16 +106,22 @@ def train_horizon(
     refit, test = problem.rows(0, test_start - gap), problem.rows(test_start, len(df))
     baselines = all_baselines(df, horizon)
 
-    settings = {**cfg["models"], "xgboost": tune_xgboost(problem, val_start, params)}
+    tuned, trials = tune_xgboost(problem, val_start, params)
+    settings = {**cfg["models"], "xgboost": tuned}
 
     def new_model(name: str):
         return make_model(name, cfg["seed"], cfg["n_jobs"], **settings[name])
 
     validation = {name: problem.score(b.iloc[val]) for name, b in baselines.items()}
+    trials += [Trial(name, "validation", scores, 0.0) for name, scores in validation.items()]
     val_forecasts = {}
     for name in MODEL_NAMES:
-        val_forecasts[name] = problem.predict(problem.fit(new_model(name), train), val)
+        started = time.perf_counter()
+        fitted = problem.fit(new_model(name), train)
+        seconds = time.perf_counter() - started
+        val_forecasts[name] = problem.predict(fitted, val)
         validation[name] = problem.score(val_forecasts[name])
+        trials.append(Trial(name, "validation", validation[name], seconds, settings[name]))
     winner = min(MODEL_NAMES, key=lambda m: validation[m]["mae"])
     interval = RelativeInterval.fit(
         df[TARGET].iloc[val], val_forecasts[winner], ev["interval_coverage"]
@@ -143,8 +160,9 @@ def train_horizon(
         "features": list(problem.x.columns),
         "interval": interval,
         "trained_until": df["timestamp"].iloc[refit[-1]],
+        "example": problem.x.iloc[refit[-5:]],
     }
-    return report, artifact
+    return report, artifact, trials
 
 
 def load_processed(params: dict[str, Any]) -> pd.DataFrame:
@@ -164,10 +182,14 @@ def rounded(value: Any) -> Any:
 def main(horizons: list[int] | None = None, out: Path = ROOT) -> None:
     params = load_params()
     df = load_processed(params)
+    configure(params, out)
+    code = code_version()  # before the reports are rewritten
     (out / "models").mkdir(parents=True, exist_ok=True)
     (out / "reports").mkdir(parents=True, exist_ok=True)
     for horizon in horizons or params["forecast"]["horizons_hours"]:
-        report, artifact = train_horizon(df, horizon, params)
+        started = time.perf_counter()
+        report, artifact, trials = train_horizon(df, horizon, params)
+        seconds = time.perf_counter() - started
         joblib.dump(artifact, out / "models" / f"model_{horizon}h.joblib")
         path = out / "reports" / f"metrics_{horizon}h.json"
         path.write_text(json.dumps(rounded(report), indent=2) + "\n", encoding="utf-8")
@@ -175,6 +197,10 @@ def main(horizons: list[int] | None = None, out: Path = ROOT) -> None:
             table = pd.DataFrame(report[period]).T.drop(columns="hours")
             print(f"\n{horizon} h ahead, {period}\n{table.round(3).to_string()}")
         print(f"winner: {report['winner']} {report['settings']}")
+        select_experiment(params, horizon, out)
+        data_path = ROOT / params["data"]["processed_path"]
+        run_id = log_training(report, artifact, trials, params, data_path, code, seconds)
+        print(f"MLflow run: {run_id}")
 
 
 if __name__ == "__main__":

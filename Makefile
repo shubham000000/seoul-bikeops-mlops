@@ -1,4 +1,4 @@
-.PHONY: up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -62,6 +62,18 @@ deploy: export
 constraints:
 	(head -1 constraints.txt; python -m pip list --exclude-editable --format=freeze | grep -vE '^(pip|setuptools|wheel)==') > constraints.tmp
 	mv constraints.tmp constraints.txt
+
+# run one workflow now, without a server or schedule
+refresh-data train-challenger:
+	python -m pipelines.flows $@
+
+# dashboard on http://127.0.0.1:4200, and in a second terminal: make schedule
+prefect:
+	PREFECT_HOME="$(CURDIR)/.prefect" PREFECT_SERVER_ANALYTICS_ENABLED=false DO_NOT_TRACK=1 \
+		prefect server start --host 127.0.0.1 --port 4200
+
+schedule:
+	PREFECT_API_URL=http://127.0.0.1:4200/api python -m pipelines.serve
 
 # start PostgreSQL in Docker and bring its tables up to date
 db:

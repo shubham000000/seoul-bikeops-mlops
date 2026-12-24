@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+import pipelines  # noqa: F401  sets Prefect's options before any test imports Prefect
+
 pytest_plugins = ["tests.registry_fixtures"]
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 17.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 18.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -179,7 +179,7 @@ db (PostgreSQL) → setup (migrations, demand before the replay; runs once) → 
 |---|---|
 | `make up` | start everything and wait until the API is ready |
 | `python scripts/smoke_test.py` | ask for a forecast, check that it was saved and scored |
-| `make deploy` | serve the new champions after `make promote` or `make rollback` |
+| `make deploy` | serve the new champions, check them, and roll back if the check fails |
 | `make down` | stop; saved forecasts are kept |
 
 - **Models are mounted, not baked in.** `make export` copies the champions into `models/champions/` and switches an index file last, so a reader never sees half an update. A promotion or rollback needs no new image, and serving does not depend on MLflow being up.
@@ -263,7 +263,7 @@ The API reads past demand from the dataset file and cuts it off at the time each
 - **What it catches.** In all 15 weeks: Fahrenheit instead of Celsius, wind in km/h, visibility in metres, humidity as a fraction, and dead wind, light and visibility sensors.
 - **What it misses.** A thermometer stuck at one value (0 of 15 weeks), one that reads 10 °C too high (3 of 15) and demand cut in half (0 of 15) stay inside the range of a normal year. With a single year of data, a week cannot be compared with the same week of another year.
 
-**What it found in the replay.** The 1 h model was 53% to 72% better than repeating yesterday in every week that could be scored. The 24 h model was `degraded` in four of five such weeks. In the weak weeks its forecasts were about 90 to 150 bikes too low on average. Correcting this is planned together with retraining.
+**What it found in the replay.** The 1 h model was 53% to 72% better than repeating yesterday in every week that could be scored. The 24 h model was `degraded` in four of five such weeks. In the weak weeks its forecasts were about 90 to 150 bikes too low on average. Retraining helps a little (see below), but this is not solved yet.
 
 ## Operational monitoring
 
@@ -287,6 +287,22 @@ One page answers three questions: is it working, how fast is it, and are the mod
 - **Dashboards are code.** They are files in [monitoring/](monitoring/), checked against the metrics that exist.
 
 Alerts are only shown on the two pages; nothing is sent by email or chat. The pages are reachable from this computer only.
+
+## Retraining and rollback
+
+`python scripts/retrain_experiment.py` compares three ways to update the 24 h model, on six weeks before the test period:
+
+| Method | Mean absolute error |
+|---|---|
+| Never replaced | 204.8 |
+| Replaced every week | 197.4 |
+| Replaced only if at least 1% better on the last week | 199.1 |
+
+Six weeks are too few to separate the last two. Testing first is still the safer choice, because one week of bad data could produce a broken model.
+
+`make deploy` puts the approved models into use and asks for a forecast. If that fails, the model that changed is rolled back and the old one is served again. Tried with a version made to fail the check: the old model was back after about 80 seconds.
+
+The check only asks the 24 h model for a forecast.
 
 ## Design decisions
 

@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 13.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 14.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -202,6 +202,25 @@ Run one now with `make refresh-data` or `make train-challenger`. For the schedul
 
 The dataset is a fixed historical file, so for now scheduled runs find nothing new and train nothing. The flows run on the computer where `make schedule` is running, and only while it is awake.
 
+## Continuous integration and delivery
+
+```
+pull request → lint-and-test ─┐
+             → system ────────┴→ merge to main → both again → publish
+```
+
+| Job | What it does |
+|---|---|
+| `lint-and-test` | style, data against `dvc.lock`, all tests, at least 90% coverage |
+| `system` | trains, passes the gates, builds the image, starts everything, asks for a forecast |
+| `publish` | only on `main` and only if both passed: pushes the image to GitHub's registry |
+| `audit-image` | every Monday: known vulnerabilities in the packages inside the image |
+
+- **Build once.** `publish` uploads the very image that `system` tested, instead of building another.
+- **Traceable versions.** Each image is tagged `sha-<commit>` and labelled with the full commit. `latest` follows `main`.
+- **Few permissions.** Jobs may only read the repository; only `publish` may write packages, and it runs no code from dependencies.
+- **Code and models are released separately.** The image has no model in it. `make up-published` runs the published image with your own champions.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -232,7 +251,8 @@ The dataset is a fixed historical file, so for now scheduled runs find nothing n
 | Containers | Docker Compose | ✅ done |
 | Automated tests ([docs/testing.md](docs/testing.md)) | pytest, Hypothesis | ✅ done |
 | CI: tests, and the full system in containers | GitHub Actions | ✅ done |
-| CD: publish and deploy the image | GitHub Actions | planned |
+| CD: publish the tested image | GitHub Actions, GHCR | ✅ done |
+| CD: deploy to a public demonstration | | planned |
 
 ## Repository layout
 

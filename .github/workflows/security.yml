@@ -1,0 +1,24 @@
+name: Security
+
+# Weekly, and not on pull requests: a newly reported vulnerability in a package is worth knowing,
+# but should not block unrelated work. GitHub sends an email if this fails.
+on:
+  schedule:
+    - cron: "0 0 * * 1" # Mondays, 09:00 in Seoul
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install pip-audit
+      - run: mkdir -p models/champions data/processed && docker compose build api
+      - run: make audit

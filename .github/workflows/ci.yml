@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+# a newer push to the same pull request replaces the run; runs on main always finish
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       db:
         image: postgres:17-alpine
@@ -22,8 +28,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql+psycopg://bikeops:bikeops@127.0.0.1:5432/bikeops_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -39,9 +45,12 @@ jobs:
   # the whole path on a clean machine: train, approve, build the image, start it, ask for a forecast
   system:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIT_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -56,3 +65,42 @@ jobs:
       - name: Logs
         if: failure()
         run: docker compose logs --tail 100
+      - name: Keep the tested image for publishing
+        if: github.event_name == 'push'
+        run: docker save seoul-bikeops:local | zstd -T0 -o image.tar.zst
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: image
+          path: image.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  # only from main, only if both jobs passed, and exactly the image that was tested
+  publish:
+    if: github.event_name == 'push'
+    needs: [lint-and-test, system]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - name: Load the tested image
+        run: zstd -dc image.tar.zst | docker load
+      - name: Log in to the GitHub container registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish under the commit and as latest
+        run: |
+          version="sha-${GITHUB_SHA::7}"
+          for tag in "$version" latest; do
+            docker tag seoul-bikeops:local "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+          echo "Published \`$IMAGE:$version\`" >> "$GITHUB_STEP_SUMMARY"

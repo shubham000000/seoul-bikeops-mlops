@@ -1,4 +1,4 @@
-.PHONY: test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -45,6 +45,16 @@ export BIKEOPS_DATABASE_URL
 up: export
 	docker compose up -d --build --wait api
 
+# the same with the image that CI tested and published, without building anything
+up-published: export
+	BIKEOPS_IMAGE=ghcr.io/shubham000000/seoul-bikeops-mlops:latest \
+		docker compose up -d --no-build --pull always --wait api
+
+# known vulnerabilities in the packages inside the image; needs `pip install pip-audit`
+audit:
+	docker compose run --rm --no-deps -T api pip freeze > .audit.txt
+	pip-audit --no-deps --disable-pip -r .audit.txt
+
 # stops the containers; saved forecasts stay in the db-data volume
 down:
 	docker compose down
@@ -60,8 +70,7 @@ deploy: export
 
 # record the versions in use, after changing dependencies on purpose
 constraints:
-	(head -1 constraints.txt; python -m pip list --exclude-editable --format=freeze | grep -vE '^(pip|setuptools|wheel)==') > constraints.tmp
-	mv constraints.tmp constraints.txt
+	./scripts/update_constraints.sh
 
 # run one workflow now, without a server or schedule
 refresh-data train-challenger:

@@ -28,7 +28,7 @@ CI runs everything on each pull request, requires 90% coverage (lines and branch
 | The API, database or models stop working | an alert, and silence when all is well | `monitoring/prometheus/alerts_test.yml` |
 | Input data drifts, or a sensor breaks | the check names the column | `test_drift.py`, `test_drift_detection.py` |
 | Forecasts lose their accuracy | reported as `degraded` | `test_monitor.py::test_a_useless_model_is_reported` |
-| A deployed model fails its smoke test | automatic rollback | planned, with retraining |
+| A deployed model fails its smoke test | the old model is restored | `test_deploy.py` |
 
 ## Do the tests notice bugs?
 

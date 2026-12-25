@@ -84,9 +84,13 @@ export:
 	python -m bikeops.inference.champions
 
 # after `make promote` or `make rollback`: serve the new champions
-deploy: export
+release: export
 	docker compose restart api
 	docker compose up -d --wait api
+
+# release, then check; if the check fails, the old models come back
+deploy:
+	python -m pipelines.deploy
 
 # record the versions in use, after changing dependencies on purpose
 constraints:

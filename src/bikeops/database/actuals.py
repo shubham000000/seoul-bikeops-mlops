@@ -1,4 +1,4 @@
-"""Load the actual demand of the validated dataset into the database.
+"""Load the actual demand that is known before the replay starts into the database.
 
     python -m bikeops.database.actuals
 
@@ -25,12 +25,18 @@ def actual_rows(df: pd.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
+def known_actual_rows(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Leaves out the replayed months: they have not happened yet. See pipelines/replay.py."""
+    df = load_processed(params)
+    return actual_rows(df[df["timestamp"] < pd.Timestamp(params["replay"]["start"])])
+
+
 def main() -> int:
     url = os.environ.get("BIKEOPS_DATABASE_URL")
     if not url:
         print("BIKEOPS_DATABASE_URL is not set", file=sys.stderr)
         return 1
-    rows = actual_rows(load_processed(load_params()))
+    rows = known_actual_rows(load_params())
     store = PredictionStore.connect(url)
     store.save_actuals(rows)
     store.close()

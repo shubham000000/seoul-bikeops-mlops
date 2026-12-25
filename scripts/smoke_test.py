@@ -9,18 +9,19 @@ import time
 import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+# a rainy evening whose actual demand is known from the start, i.e. before the replay
 REQUEST = {
-    "forecast_time": "2018-11-30T18:00:00+09:00",
+    "forecast_time": "2018-10-05T18:00:00+09:00",
     "horizon_hours": 24,
     "weather": {
-        "temperature_c": 6.5,
-        "humidity_pct": 45,
-        "wind_speed_ms": 1.4,
-        "visibility_10m": 1800,
-        "dew_point_c": -4.6,
-        "solar_radiation_mj_m2": 0,
-        "rainfall_mm": 0,
-        "snowfall_cm": 0,
+        "temperature_c": 16.7,
+        "humidity_pct": 96.0,
+        "wind_speed_ms": 1.6,
+        "visibility_10m": 1461.0,
+        "dew_point_c": 16.0,
+        "solar_radiation_mj_m2": 0.03,
+        "rainfall_mm": 1.0,
+        "snowfall_cm": 0.0,
     },
 }
 

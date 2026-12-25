@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 14.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 15.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows and a replay of live traffic are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -48,10 +48,11 @@ make up        # API and database in Docker, http://127.0.0.1:8000/docs
 
 # or, for development, the API outside Docker:
 make db        # start PostgreSQL in Docker, to save forecasts (optional)
-make actuals   # load the real demand, to score them
+make actuals   # load the demand known before the replay
 make api       # serve the champions; docs at http://127.0.0.1:8000/docs
 make refresh-data      # run one workflow now
 make train-challenger
+make replay    # a week of simulated live traffic; again for the next week
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -167,7 +168,7 @@ Limits: it replays history up to 30 November 2018, assumes the service is open, 
 `make up` exports the champions, builds the image and starts three services:
 
 ```
-db (PostgreSQL) → setup (migrations, actual demand; runs once) → api
+db (PostgreSQL) → setup (migrations, demand before the replay; runs once) → api
 ```
 
 | Command | What it does |
@@ -221,6 +222,26 @@ pull request → lint-and-test ─┐
 - **Few permissions.** Jobs may only read the repository; only `publish` may write packages, and it runs no code from dependencies.
 - **Code and models are released separately.** The image has no model in it. `make up-published` runs the published image with your own champions.
 
+## Simulated live traffic
+
+There is no live feed, so `make replay` plays the test period (from 7 October 2018) as if it were happening now. Each simulated hour, the demand of that hour is stored, then the running API is asked for the next hour and the same hour tomorrow. Accuracy therefore builds up only as demand becomes known. Each run covers a week and continues where the last one ended.
+
+```bash
+make replay                                      # one week, as fast as possible
+make replay ARGS="--days 30 --speed 24 --fresh"  # start over, one simulated day per second
+```
+
+The whole period, 2,603 forecasts without a failed request, for two kinds of weather input:
+
+| Weather the model is given | MAE, 1 h ahead | MAE, 24 h ahead |
+|---|---|---|
+| Perfect forecasts (`--weather-error 0`) | 72.4 | 144.6 |
+| Forecasts with assumed errors (default) | 73.0 | 158.7 |
+
+The second row is closer to real use. Its errors, such as 1.5 °C for tomorrow's temperature, are assumptions set in `params.yaml`, not measurements. The 24 h figures cover slightly fewer hours than the test set, because the first day has no forecast made the day before.
+
+The API reads past demand from the dataset file and cuts it off at the time each forecast is made. The replay does not feed it that history.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -245,6 +266,7 @@ pull request → lint-and-test ─┐
 | Orchestration | Prefect | ✅ done |
 | Prediction API | FastAPI | ✅ done |
 | Prediction history and scoring | PostgreSQL, SQLAlchemy, Alembic | ✅ done |
+| Simulated live traffic | httpx | ✅ done |
 | Monitoring and drift | Evidently, Prometheus, Grafana | planned |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |

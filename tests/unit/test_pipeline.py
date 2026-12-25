@@ -47,7 +47,13 @@ def test_stage_depends_on_all_the_code_it_imports(module, stage):
 def test_training_stage_tracks_every_parameter_section():
     tracked = set(STAGES["train"]["do"]["params"])
     # the horizons are part of the command itself; the registry and the API act after training
-    assert tracked == set(load_params()) - {"forecast", "registry", "serving", "orchestration"}
+    assert tracked == set(load_params()) - {
+        "forecast",
+        "registry",
+        "serving",
+        "orchestration",
+        "replay",
+    }
 
 
 def test_a_rejected_batch_cannot_delete_the_last_good_table():

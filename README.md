@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 12.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 13.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup and scheduled workflows are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -230,6 +230,7 @@ The dataset is a fixed historical file, so for now scheduled runs find nothing n
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |
 | Containers | Docker Compose | ✅ done |
+| Automated tests ([docs/testing.md](docs/testing.md)) | pytest, Hypothesis | ✅ done |
 | CI: tests, and the full system in containers | GitHub Actions | ✅ done |
 | CD: publish and deploy the image | GitHub Actions | planned |
 

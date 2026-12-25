@@ -34,7 +34,7 @@ jobs:
         run: dvc repro validate
       - name: Check that the data matches dvc.lock
         run: git diff --exit-code dvc.lock
-      - run: pytest --cov --cov-report=term-missing
+      - run: pytest --cov --cov-report=term-missing --cov-fail-under=90
 
   # the whole path on a clean machine: train, approve, build the image, start it, ask for a forecast
   system:

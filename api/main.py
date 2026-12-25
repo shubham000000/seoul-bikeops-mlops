@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from api.errors import add_error_handlers
+from api.metrics import Metrics
 from api.observability import add_request_logging, setup_logging
 from api.routes import health, history, models, predictions
 from api.settings import Settings
@@ -60,6 +61,7 @@ def create_app(service: ForecastService | None = None, settings: Settings | None
     app.state.settings = settings
     url = settings.database_url
     app.state.store = PredictionStore.connect(url.get_secret_value()) if url else None
+    app.state.metrics = Metrics(app.state.service, app.state.store)
     app.state.demand_levels = params["serving"]["demand_levels"]
     app.state.load_models = load_models
     add_request_logging(app)

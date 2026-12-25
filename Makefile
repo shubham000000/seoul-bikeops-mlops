@@ -1,4 +1,4 @@
-.PHONY: monitor replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: dashboards test-alerts monitor replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -45,6 +45,17 @@ export BIKEOPS_DATABASE_URL
 up: export
 	docker compose up -d --build --wait api
 
+# Grafana on http://127.0.0.1:3000 and Prometheus on http://127.0.0.1:9090, next to `make up`
+dashboards:
+	docker compose --profile monitoring up -d --no-build --no-recreate --wait prometheus grafana
+
+# do the alerts fire when they should, and only then?
+test-alerts:
+	docker compose --profile monitoring run --rm --no-deps -T --entrypoint promtool prometheus \
+		check config /etc/prometheus/prometheus.yml
+	docker compose --profile monitoring run --rm --no-deps -T --entrypoint promtool prometheus \
+		test rules /etc/prometheus/alerts_test.yml
+
 # the same with the image that CI tested and published, without building anything
 up-published: export
 	BIKEOPS_IMAGE=ghcr.io/shubham000000/seoul-bikeops-mlops:latest \
@@ -64,9 +75,9 @@ audit:
 	docker compose run --rm --no-deps -T api pip freeze > .audit.txt
 	pip-audit --no-deps --disable-pip -r .audit.txt
 
-# stops the containers; saved forecasts stay in the db-data volume
+# stops the containers; saved forecasts and measurements stay in their volumes
 down:
-	docker compose down
+	docker compose --profile monitoring down
 
 # copy the current champions to where the containers read them
 export:

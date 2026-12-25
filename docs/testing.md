@@ -2,10 +2,11 @@
 
 ```bash
 make test-fast   # rules and calculations, no database or servers needed
+make test-alerts # alert rules, with Prometheus' own test tool; needs Docker
 make test        # everything; the database tests need `make db` or `make up`
 ```
 
-CI runs everything on each pull request, requires 90% coverage (lines and branches), and in a second job trains the models, starts the containers and asks for a forecast.
+CI runs everything on each pull request, requires 90% coverage (lines and branches), and in a second job trains the models, starts the containers, asks for a forecast, and checks the alerts and the dashboard.
 
 | Folder | What it checks |
 |---|---|
@@ -24,6 +25,7 @@ CI runs everything on each pull request, requires 90% coverage (lines and branch
 | A released model must be withdrawn | previous champion restored, bad version blocked | `test_registry.py::test_full_lifecycle` |
 | Models are missing or damaged at startup | API stays up and reports "not ready" | `test_commands.py::test_api_starts_when_the_exported_models_are_unusable` |
 | The database is down | forecasts continue, unsaved rows go to the log | `test_database.py::test_forecasts_continue_without_the_database` |
+| The API, database or models stop working | an alert, and silence when all is well | `monitoring/prometheus/alerts_test.yml` |
 | Input data drifts, or a sensor breaks | the check names the column | `test_drift.py`, `test_drift_detection.py` |
 | Forecasts lose their accuracy | reported as `degraded` | `test_monitor.py::test_a_useless_model_is_reported` |
 | A deployed model fails its smoke test | automatic rollback | planned, with retraining |

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Query, Request
 
 from api.dependencies import Service, Store
+from api.metrics import Metrics
 from api.schemas import (
     SEOUL,
     BatchRequest,
@@ -47,6 +48,7 @@ def save(
     forecasts: list[Forecast],
     predictions: list[Prediction],
     request_id: str,
+    metrics: Metrics,
 ) -> None:
     """Runs after the answer was sent: a slow or absent database must not cost a forecast."""
     if store is None:
@@ -70,11 +72,17 @@ def save(
     try:
         store.save_predictions(rows)
     except Exception as exc:
+        metrics.unsaved.inc(len(rows))
         # the rows go to the log, so they can still be recovered
         log.error(
             "predictions not saved",
             extra={"fields": {"cause": type(exc).__name__, "request_id": request_id, "rows": rows}},
         )
+
+
+def count(forecasts: list[Forecast], metrics: Metrics) -> None:
+    for f in forecasts:
+        metrics.forecasts.labels(f.champion.name, f.champion.version).inc()
 
 
 def elapsed_ms(started: float) -> float:
@@ -93,7 +101,9 @@ def predict(
     started = time.perf_counter()
     (forecast,) = service.forecast([body.to_query()])
     prediction = render(forecast, request.app.state.demand_levels)
-    tasks.add_task(save, store, [forecast], [prediction], request.state.request_id)
+    metrics = request.app.state.metrics
+    count([forecast], metrics)
+    tasks.add_task(save, store, [forecast], [prediction], request.state.request_id, metrics)
     return PredictResponse(**prediction.model_dump(), latency_ms=elapsed_ms(started))
 
 
@@ -109,7 +119,9 @@ def predict_batch(
     started = time.perf_counter()
     forecasts = service.forecast([r.to_query() for r in body.requests])
     predictions = [render(f, request.app.state.demand_levels) for f in forecasts]
-    tasks.add_task(save, store, forecasts, predictions, request.state.request_id)
+    metrics = request.app.state.metrics
+    count(forecasts, metrics)
+    tasks.add_task(save, store, forecasts, predictions, request.state.request_id, metrics)
     return BatchResponse(predictions=predictions, latency_ms=elapsed_ms(started))
 
 

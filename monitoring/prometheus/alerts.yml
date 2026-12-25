@@ -1,0 +1,66 @@
+# Shown in Prometheus and Grafana; nothing is sent by email or chat.
+# critical: users get no forecasts, act now. warning: look at it today.
+groups:
+  - name: service
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The API does not answer
+          action: "docker compose ps; docker compose logs api"
+      - alert: ApiNotReady
+        expr: bikeops_ready == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The API runs, but its models or history are not loaded
+          action: "open /health/ready to see what is missing; `make deploy` exports the champions again"
+      - alert: ManyErrors
+        # at least 10 requests, so that one failure on a quiet day is not "50% errors"
+        expr: |
+          sum(increase(bikeops_http_requests_total{route=~"/api/.+", status=~"5.."}[5m]))
+            / sum(increase(bikeops_http_requests_total{route=~"/api/.+"}[5m])) > 0.05
+          and sum(increase(bikeops_http_requests_total{route=~"/api/.+"}[5m])) >= 10
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail"
+          action: "search the API logs for \"unhandled error\""
+      - alert: SlowForecasts
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(bikeops_http_request_seconds_bucket{route=~"/api/v1/predict.*"}[5m]))) > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "5% of forecasts take longer than {{ $value | humanizeDuration }}"
+          action: "check the load on the computer and the number of requests"
+      - alert: DatabaseDown
+        expr: bikeops_database_up == 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: The database does not answer; forecasts continue but are not saved
+          action: "docker compose logs db"
+      - alert: ForecastsNotSaved
+        expr: increase(bikeops_forecasts_not_saved_total[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: Forecasts were not saved
+          action: "the rows are in the API logs, under \"predictions not saved\""
+  - name: model
+    rules:
+      - alert: ModelDegraded
+        expr: bikeops_check_status{status="degraded"} == 1
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.model_name }} v{{ $labels.model_version }} is hardly better than repeating yesterday"
+          action: "consider `make train-challenger`"
+      - alert: DataDrift
+        expr: bikeops_check_status{status="drift"} == 1
+        labels: { severity: warning }
+        annotations:
+          summary: "The data for {{ $labels.model_name }} looks unusual"
+          action: "open /api/v1/drift to see which column, then check its source"

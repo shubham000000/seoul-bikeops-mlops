@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 16.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic and drift monitoring are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 17.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -54,6 +54,7 @@ make refresh-data      # run one workflow now
 make train-challenger
 make replay    # a week of simulated live traffic; again for the next week
 make monitor   # did the last week change, and is the model still accurate?
+make dashboards        # Grafana at http://127.0.0.1:3000, next to `make up`
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -130,6 +131,7 @@ A champion and challenger scored on different data are refused as not comparable
 |---|---|---|
 | GET | `/health/live` | the process is running |
 | GET | `/health/ready` | models and history are loaded |
+| GET | `/metrics` | measurements for Prometheus |
 | POST | `/api/v1/predict` | forecast one hour |
 | POST | `/api/v1/predict/batch` | forecast up to 100 hours |
 | GET | `/api/v1/forecast` | the next 24 hours, from any past moment |
@@ -263,6 +265,29 @@ The API reads past demand from the dataset file and cuts it off at the time each
 
 **What it found in the replay.** The 1 h model was 53% to 72% better than repeating yesterday in every week that could be scored. The 24 h model was `degraded` in four of five such weeks. In the weak weeks its forecasts were about 90 to 150 bikes too low on average. Correcting this is planned together with retraining.
 
+## Operational monitoring
+
+After `make up`, `make dashboards` starts Prometheus (<http://127.0.0.1:9090>) and Grafana (<http://127.0.0.1:3000>, no login, view only). `make down` stops everything.
+
+![Grafana dashboard during a replay: the API is ready, the 24-hour model is reported as degraded, and an alert remains from a database outage tried minutes earlier](docs/images/dashboard.png)
+
+One page answers three questions: is it working, how fast is it, and are the models still good? Every 15 seconds Prometheus reads `/metrics`: requests, errors, response times, forecasts per model version, forecasts that could not be saved, and the result of the newest drift check.
+
+| Alert | Condition | Severity |
+|---|---|---|
+| `ApiDown`, `ApiNotReady` | no answer, or no models, for 1 minute | critical |
+| `ManyErrors` | over 5% of requests fail, with at least 10 requests | critical |
+| `SlowForecasts` | 5% of forecasts take over 0.5 s, for 5 minutes | warning |
+| `DatabaseDown`, `ForecastsNotSaved` | forecasts continue, but the history has gaps | warning |
+| `ModelDegraded`, `DataDrift` | result of `make monitor` | warning |
+
+- **Alerts are tested** (`make test-alerts`, and in CI): they fire when they should, and stay silent for a short restart, one failed request on a quiet day, or mistakes made by the caller.
+- **Tried for real.** With PostgreSQL stopped for over three minutes, all 186 requests were answered. `ForecastsNotSaved` fired within 16 seconds and `DatabaseDown` after about two minutes.
+- **A limited number of series.** Labels use route templates and model versions, never raw paths or IDs, so made-up addresses cannot fill the storage. Measurements are kept for 15 days or 500 MB.
+- **Dashboards are code.** They are files in [monitoring/](monitoring/), checked against the metrics that exist.
+
+Alerts are only shown on the two pages; nothing is sent by email or chat. The pages are reachable from this computer only.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -289,7 +314,7 @@ The API reads past demand from the dataset file and cuts it off at the time each
 | Prediction history and scoring | PostgreSQL, SQLAlchemy, Alembic | ✅ done |
 | Simulated live traffic | httpx | ✅ done |
 | Drift and accuracy monitoring | Evidently | ✅ done |
-| Operational monitoring | Prometheus, Grafana | planned |
+| Operational monitoring and alerts | Prometheus, Grafana | ✅ done |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |
 | Containers | Docker Compose | ✅ done |

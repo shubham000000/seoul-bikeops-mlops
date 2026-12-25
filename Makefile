@@ -1,4 +1,4 @@
-.PHONY: refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -104,6 +104,10 @@ lint:
 format:
 	ruff check --fix .
 	ruff format .
+
+# no database, servers or training; about half a minute
+test-fast:
+	pytest -q tests/unit --ignore tests/unit/test_registry.py --ignore tests/unit/test_tracking.py
 
 # the database tests are skipped unless `make db` is running
 test:

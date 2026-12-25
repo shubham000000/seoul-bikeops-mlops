@@ -1,16 +1,14 @@
 """Run against a real PostgreSQL, because the queries use features SQLite does not have."""
 
-import os
 from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from api.main import create_app
@@ -23,43 +21,12 @@ from bikeops.features import TARGET
 from bikeops.inference.history import History
 from bikeops.inference.service import ForecastService
 from bikeops.ingestion import load_raw
-from tests.conftest import ROOT, hourly_rows, write_csv
+from tests.conftest import hourly_rows, write_csv
+from tests.integration.conftest import alembic_config
 from tests.integration.test_api import body, champion
 
 NIGHT = datetime(2018, 11, 1, 0, tzinfo=UTC)
 NOWHERE = "postgresql+psycopg://nobody:wrong@127.0.0.1:1/none"
-
-
-@pytest.fixture(scope="session")
-def database_url() -> str:
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is not set; `make test` sets it when `make db` is running")
-    parsed = make_url(url)
-    # these tests empty the tables
-    assert parsed.database.endswith("_test"), "refusing to run on a database not named *_test"
-    server = create_engine(parsed.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    with server.connect() as c:
-        c.execute(text(f'DROP DATABASE IF EXISTS "{parsed.database}" WITH (FORCE)'))
-        c.execute(text(f'CREATE DATABASE "{parsed.database}"'))
-    server.dispose()
-    command.upgrade(alembic_config(url), "head")
-    return url
-
-
-def alembic_config(url: str) -> Config:
-    config = Config(ROOT / "alembic.ini")
-    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-    return config
-
-
-@pytest.fixture
-def store(database_url):
-    s = PredictionStore.connect(database_url)
-    with s.engine.begin() as c:
-        c.execute(text("TRUNCATE predictions, actuals"))
-    yield s
-    s.close()
 
 
 def prediction(n: int, predicted: float, hour: int = 0, **changes) -> dict:

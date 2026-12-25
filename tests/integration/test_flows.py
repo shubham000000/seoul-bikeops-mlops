@@ -1,3 +1,7 @@
+import logging
+import subprocess
+import sys
+
 import pytest
 from prefect.testing.utilities import prefect_test_harness
 
@@ -9,7 +13,8 @@ from tests.registry_fixtures import NAME
 
 @pytest.fixture(scope="module", autouse=True)
 def prefect():
-    with prefect_test_harness():
+    # the default of 30 s is not enough on a busy computer
+    with prefect_test_harness(server_startup_timeout=180):
         yield
 
 
@@ -86,3 +91,27 @@ def test_schedules_are_valid_and_cannot_overlap():
     for d in planned.values():
         assert d.concurrency_limit == 1
         assert d.schedules[0].schedule.timezone == "Asia/Seoul"
+
+
+@pytest.fixture
+def dvc_repo(tmp_path, monkeypatch):
+    """A small DVC project whose only stage copies a.txt, and fails if it is empty."""
+    root = tmp_path / "with space"
+    root.mkdir()
+    subprocess.run([sys.executable, "-m", "dvc", "init", "-q", "--no-scm"], cwd=root, check=True)
+    (root / "a.txt").write_text("one")
+    (root / "dvc.yaml").write_text(
+        "stages:\n  copy:\n    cmd: test -s a.txt && cp a.txt b.txt\n"
+        "    deps: [a.txt]\n    outs: [b.txt]\n"
+    )
+    monkeypatch.setattr(flows, "ROOT", root)
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    return root
+
+
+def test_run_stage_reports_work_and_failure(dvc_repo):
+    assert flows.run_stage("copy") is True
+    assert flows.run_stage("copy") is False  # nothing changed
+    (dvc_repo / "a.txt").write_text("")
+    with pytest.raises(flows.StageFailed, match="failed to reproduce 'copy'"):
+        flows.run_stage("copy")

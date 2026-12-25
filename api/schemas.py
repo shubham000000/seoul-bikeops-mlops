@@ -158,3 +158,30 @@ class ModelPerformance(BaseModel):
 
 class PerformanceResponse(BaseModel):
     models: list[ModelPerformance]
+
+
+class ColumnDrift(BaseModel):
+    distance: float = Field(
+        description="From the training period, in standard deviations (Wasserstein distance)."
+    )
+    limit: float = Field(description="99% of the weeks in the training period were closer.")
+    drifted: bool
+
+
+class DriftCheck(BaseModel):
+    model_name: str
+    model_version: str
+    status: Literal["ok", "drift", "degraded", "not_enough_data"] = Field(
+        description="drift: have a look. degraded: hardly better than repeating yesterday."
+    )
+    window_start: datetime
+    window_end: datetime
+    checked_at: datetime
+    hours: int
+    mae: float | None
+    naive_mae: float | None = Field(description="Error of repeating the same hour of yesterday.")
+    columns: dict[str, ColumnDrift]
+
+
+class DriftResponse(BaseModel):
+    models: list[DriftCheck]

@@ -54,3 +54,21 @@ class ActualRow(Base):
     recorded_at: Mapped[datetime] = mapped_column(
         UTC_TIME, server_default=func.now(), onupdate=func.now()
     )
+
+
+class DriftCheckRow(Base):
+    """One model version compared with its training period over one window."""
+
+    __tablename__ = "drift_checks"
+
+    model_name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    model_version: Mapped[str] = mapped_column(String(20), primary_key=True)
+    window_end: Mapped[datetime] = mapped_column(UTC_TIME, primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(UTC_TIME)
+    checked_at: Mapped[datetime] = mapped_column(UTC_TIME, server_default=func.now())
+    status: Mapped[str] = mapped_column(String(20))
+    hours: Mapped[int]
+    scored_hours: Mapped[int]
+    mae: Mapped[float | None]
+    naive_mae: Mapped[float | None]
+    columns: Mapped[dict[str, Any]] = mapped_column(JSONB)

@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 15.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows and a replay of live traffic are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 16.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic and drift monitoring are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -53,6 +53,7 @@ make api       # serve the champions; docs at http://127.0.0.1:8000/docs
 make refresh-data      # run one workflow now
 make train-challenger
 make replay    # a week of simulated live traffic; again for the next week
+make monitor   # did the last week change, and is the model still accurate?
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
@@ -134,6 +135,7 @@ A champion and challenger scored on different data are refused as not comparable
 | GET | `/api/v1/forecast` | the next 24 hours, from any past moment |
 | GET | `/api/v1/predictions` | newest saved forecasts, with the actual demand once known |
 | GET | `/api/v1/performance` | error of the saved forecasts, per model version |
+| GET | `/api/v1/drift` | the newest weekly check of inputs, forecasts and accuracy |
 | GET | `/api/v1/model` | versions being served, with their test scores |
 | POST | `/api/v1/model/reload` | switch to the current champions (needs `BIKEOPS_ADMIN_TOKEN`) |
 
@@ -187,16 +189,17 @@ db (PostgreSQL) → setup (migrations, demand before the replay; runs once) → 
 
 ## Scheduled workflows
 
-Two Prefect flows in [pipelines/flows.py](pipelines/flows.py):
+Three Prefect flows in [pipelines/flows.py](pipelines/flows.py):
 
 | Flow | Schedule (Seoul time) | Steps |
 |---|---|---|
 | `refresh-data` | every day, 03:00 | download → validate → save actual demand |
+| `monitor` | every day, 05:00 | compare the last week with the training period |
 | `train-challenger` | Mondays, 04:00 | download → validate → train both models → register → quality gates |
 
 Run one now with `make refresh-data` or `make train-challenger`. For the schedule, run `make prefect` (dashboard at <http://127.0.0.1:4200>) and, in a second terminal, `make schedule`.
 
-- **DVC decides what, Prefect decides when.** Each step runs its DVC stage, so unchanged work is skipped, and Prefect adds schedules, retries and a record of every run.
+- **DVC decides what, Prefect decides when.** Each data or training step runs its DVC stage, so unchanged work is skipped, and Prefect adds schedules, retries and a record of every run.
 - **Only failures that may pass are retried.** Downloads and database writes are; rejected data is not. A failed validation stops the flow before training.
 - **No automatic promotion.** A flow can prepare a challenger and report on the gates. A person runs `make promote`.
 - **No overlaps.** One run at a time, because DVC locks the repository.
@@ -242,6 +245,24 @@ The second row is closer to real use. Its errors, such as 1.5 °C for tomorrow's
 
 The API reads past demand from the dataset file and cuts it off at the time each forecast is made. The replay does not feed it that history.
 
+## Drift monitoring
+
+`make monitor` compares the last seven days of saved forecasts with the training period, one check per model version. It covers the weather the model was given, its forecasts, the actual demand and its accuracy. The result goes to the database and `/api/v1/drift`, and Evidently writes a page per model to `reports/drift/`.
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `ok` | the week looks like training weeks did | nothing |
+| `drift` | a column is more unusual than 99% of training weeks | look at the data source and the season |
+| `degraded` | less than 10% better than repeating yesterday | consider retraining |
+| `not_enough_data` | under 120 forecasts | wait |
+
+- **Limits come from the data.** Any single week differs from a year of mixed seasons. A fixed limit of 0.1 (Wasserstein distance), Evidently's default for large samples, marked 93% of the columns in ordinary *training* weeks as drifted. With the limits used here, 8% of training weeks have any drifted column, and none of the 15 weeks after training do.
+- **Drift alone does not call for retraining.** Seasons change every year. Lost accuracy does, and it is measured against repeating yesterday over the same hours, because the size of the error also changes with the season.
+- **What it catches.** In all 15 weeks: Fahrenheit instead of Celsius, wind in km/h, visibility in metres, humidity as a fraction, and dead wind, light and visibility sensors.
+- **What it misses.** A thermometer stuck at one value (0 of 15 weeks), one that reads 10 °C too high (3 of 15) and demand cut in half (0 of 15) stay inside the range of a normal year. With a single year of data, a week cannot be compared with the same week of another year.
+
+**What it found in the replay.** The 1 h model was 53% to 72% better than repeating yesterday in every week that could be scored. The 24 h model was `degraded` in four of five such weeks. In the weak weeks its forecasts were about 90 to 150 bikes too low on average. Correcting this is planned together with retraining.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -267,7 +288,8 @@ The API reads past demand from the dataset file and cuts it off at the time each
 | Prediction API | FastAPI | ✅ done |
 | Prediction history and scoring | PostgreSQL, SQLAlchemy, Alembic | ✅ done |
 | Simulated live traffic | httpx | ✅ done |
-| Monitoring and drift | Evidently, Prometheus, Grafana | planned |
+| Drift and accuracy monitoring | Evidently | ✅ done |
+| Operational monitoring | Prometheus, Grafana | planned |
 | Dashboard | Streamlit | planned |
 | Load testing | Locust | planned |
 | Containers | Docker Compose | ✅ done |

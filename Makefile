@@ -1,4 +1,4 @@
-.PHONY: replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: monitor replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -54,6 +54,10 @@ up-published: export
 # more options: make replay ARGS="--days 30 --speed 24 --fresh"
 replay:
 	python -m pipelines.replay $(ARGS)
+
+# did the last week change, and is the model still accurate? Web pages in reports/drift/
+monitor:
+	python -m pipelines.monitor $(ARGS)
 
 # known vulnerabilities in the packages inside the image; needs `pip install pip-audit`
 audit:

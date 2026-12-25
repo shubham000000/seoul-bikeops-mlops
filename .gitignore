@@ -26,6 +26,7 @@ mlflow.db*
 mlruns/
 mlartifacts/
 models/
+/reports/drift/
 *.joblib
 *.pkl
 

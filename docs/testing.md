@@ -12,7 +12,7 @@ CI runs everything on each pull request, requires 90% coverage (lines and branch
 | `tests/unit` | calculations by hand, data rules, features, gates |
 | `tests/unit/test_properties.py` | rules that must hold for any input, on generated data |
 | `tests/integration` | API, PostgreSQL, MLflow, Prefect and the `make` commands |
-| `tests/model` | the model beats the baselines, and reacts sensibly to rain, frost and time of day |
+| `tests/model` | the model beats the baselines, and reacts sensibly to rain, frost and time of day; the drift check notices broken inputs |
 
 ## Failure scenarios
 
@@ -24,7 +24,8 @@ CI runs everything on each pull request, requires 90% coverage (lines and branch
 | A released model must be withdrawn | previous champion restored, bad version blocked | `test_registry.py::test_full_lifecycle` |
 | Models are missing or damaged at startup | API stays up and reports "not ready" | `test_commands.py::test_api_starts_when_the_exported_models_are_unusable` |
 | The database is down | forecasts continue, unsaved rows go to the log | `test_database.py::test_forecasts_continue_without_the_database` |
-| Input data drifts | alert | planned, with monitoring |
+| Input data drifts, or a sensor breaks | the check names the column | `test_drift.py`, `test_drift_detection.py` |
+| Forecasts lose their accuracy | reported as `degraded` | `test_monitor.py::test_a_useless_model_is_reported` |
 | A deployed model fails its smoke test | automatic rollback | planned, with retraining |
 
 ## Do the tests notice bugs?

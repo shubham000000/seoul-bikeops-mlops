@@ -27,6 +27,7 @@ dependencies = [
 # not needed to serve predictions, so not in the image
 orchestration = [
     "dvc>=3.50,<4",
+    "evidently>=0.7,<0.8",
     "httpx>=0.27",
     "prefect>=3.4,<4",
 ]

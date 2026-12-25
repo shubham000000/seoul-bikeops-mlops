@@ -19,6 +19,8 @@ from bikeops.database.store import PredictionStore
 from bikeops.registry.gates import Gate
 from bikeops.registry.registry import CHALLENGER, Registry
 from bikeops.training.tracking import configure
+from bikeops.training.train import load_processed
+from pipelines.monitor import check_all, describe
 
 
 class StageFailed(RuntimeError):
@@ -140,7 +142,32 @@ def train_challenger() -> list[dict[str, Any]]:
     return results
 
 
-FLOWS = {"refresh-data": refresh_data, "train-challenger": train_challenger}
+@task(retries=2, retry_delay_seconds=[5, 30])
+def check_drift() -> dict[str, str]:
+    logger = get_run_logger()
+    url = os.environ.get("BIKEOPS_DATABASE_URL")
+    if not url:
+        logger.warning("BIKEOPS_DATABASE_URL is not set; nothing to check")
+        return {}
+    params = load_params()
+    store = PredictionStore.connect(url)
+    try:
+        checks = check_all(store, load_processed(params), params)
+    finally:
+        store.close()
+    for check in checks:
+        level = "info" if check.status in ("ok", "not_enough_data") else "warning"
+        getattr(logger, level)(describe(check))
+    return {c.model_name: c.status for c in checks}
+
+
+@flow(name="monitor")
+def monitor() -> dict[str, str]:
+    """Compare the last week with the training period. Reports only; changes no model."""
+    return check_drift()
+
+
+FLOWS = {"refresh-data": refresh_data, "train-challenger": train_challenger, "monitor": monitor}
 
 if __name__ == "__main__":
     FLOWS[sys.argv[1]]()

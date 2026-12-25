@@ -5,6 +5,7 @@ import sys
 import pytest
 from prefect.testing.utilities import prefect_test_harness
 
+from bikeops.monitoring.drift import Check
 from bikeops.registry.registry import CHAMPION, Registry
 from pipelines import flows
 from pipelines.serve import deployments
@@ -66,7 +67,7 @@ def test_invalid_data_stops_everything_and_is_not_retried(stages, monkeypatch):
             raise flows.StageFailed("batch rejected")
 
     monkeypatch.setattr(flows, "run_stage", fail)
-    for flow in flows.FLOWS.values():
+    for flow in (flows.refresh_data, flows.train_challenger):
         stages.clear()
         with pytest.raises(flows.StageFailed, match="batch rejected"):
             flow()
@@ -83,6 +84,18 @@ def test_a_failed_download_is_tried_again(stages, monkeypatch):
     monkeypatch.setattr(flows, "run_stage", flaky)
     assert flows.refresh_data() == {"data_changed": False, "actual_hours_saved": 0}
     assert stages == ["download", "download", "validate"]
+
+
+def test_monitoring_reports_the_status_of_every_model(stages, store, database_url, monkeypatch):
+    assert flows.monitor() == {}  # no database configured
+    monkeypatch.setenv("BIKEOPS_DATABASE_URL", database_url)
+    checks = [
+        Check(None, None, "bike-demand-1h", "1", "ok", 168),
+        Check(None, None, "bike-demand-24h", "1", "degraded", 168),
+    ]
+    monkeypatch.setattr(flows, "check_all", lambda *args: checks)
+    assert flows.monitor() == {"bike-demand-1h": "ok", "bike-demand-24h": "degraded"}
+    assert stages == []  # it only looks: nothing is trained
 
 
 def test_schedules_are_valid_and_cannot_overlap():

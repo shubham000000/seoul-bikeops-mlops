@@ -5,6 +5,9 @@ from fastapi import APIRouter, HTTPException, Query
 from api.dependencies import Store
 from api.schemas import (
     SEOUL,
+    ColumnDrift,
+    DriftCheck,
+    DriftResponse,
     HistoryResponse,
     Interval,
     ModelPerformance,
@@ -63,5 +66,27 @@ def performance(
                 interval_coverage=round(m.interval_coverage, 3),
             )
             for m in required(store).performance(since)
+        ]
+    )
+
+
+@router.get("/drift")
+def drift(store: Store) -> DriftResponse:
+    """The newest weekly check of inputs, forecasts and accuracy. Empty until one has run."""
+    return DriftResponse(
+        models=[
+            DriftCheck(
+                model_name=c.model_name,
+                model_version=c.model_version,
+                status=c.status,
+                window_start=c.window_start.astimezone(SEOUL),
+                window_end=c.window_end.astimezone(SEOUL),
+                checked_at=c.checked_at,
+                hours=c.hours,
+                mae=None if c.mae is None else round(c.mae, 1),
+                naive_mae=None if c.naive_mae is None else round(c.naive_mae, 1),
+                columns={name: ColumnDrift(**values) for name, values in c.columns.items()},
+            )
+            for c in required(store).latest_checks()
         ]
     )

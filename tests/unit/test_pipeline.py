@@ -53,6 +53,7 @@ def test_training_stage_tracks_every_parameter_section():
         "serving",
         "orchestration",
         "replay",
+        "monitoring",
     }
 
 

@@ -48,6 +48,7 @@ databricks-sdk==0.180.0
 dateparser==1.5.1
 debugpy==1.8.23
 defusedxml==0.7.1
+deprecation==2.1.0
 dictdiffer==0.10.0
 diskcache==5.6.4
 distro==1.9.0
@@ -62,9 +63,12 @@ dvc-objects==5.3.1
 dvc-render==1.0.2
 dvc-studio-client==0.24.0
 dvc-task==0.40.2
+dynaconf==3.3.5
 entrypoints==0.4.2
+evidently==0.7.23
 exceptiongroup==1.3.2
 executing==2.3.0
+Faker==40.83.0
 fastapi==0.165.2
 fastjsonschema==2.22.3
 filelock==4.7.0
@@ -73,6 +77,7 @@ flask-cors==6.0.5
 flatten-dict==0.6.0
 flufl.lock==9.2.0
 fonttools==4.69.1
+formulaic==1.2.2
 frozenlist==1.8.0
 fsspec==2026.9.0
 funcy==2.1
@@ -94,6 +99,7 @@ h11==0.16.0
 h2==4.4.1
 hpack==4.2.0
 httpcore==1.0.9
+httptools==0.9.0
 httpx==0.29.0
 huey==3.5.5
 humanize==4.17.0
@@ -102,6 +108,7 @@ hyperframe==6.2.1
 hypothesis==6.179.0
 idna==3.22
 iniconfig==2.3.1
+interface_meta==2.0.1
 ipykernel==7.4.0
 ipython==9.19.1
 ipython_pygments_lexers==1.2.0
@@ -120,6 +127,8 @@ jupyter_core==5.9.1
 jupyterlab_pygments==0.3.0
 kiwisolver==1.5.1
 kombu==5.7.0
+litestar==2.25.0
+litestar-htmx==0.5.0
 Mako==1.4.3
 Markdown==3.11.4
 markdown-it-py==4.4.0
@@ -132,7 +141,9 @@ mistune==3.4.0
 mlflow==3.19.0
 mlflow-skinny==3.19.0
 mlflow-tracing==3.19.0
+msgspec==0.23.0
 multidict==7.3.0
+multipart==2.0.2
 mypy_extensions==1.2.0
 narwhals==2.31.0
 nbclient==0.11.0
@@ -140,6 +151,7 @@ nbconvert==7.18.0
 nbformat==5.11.1
 nest-asyncio2==1.7.4
 networkx==3.6.1
+nltk==3.10.4
 numpy==1.26.4
 oauthlib==4.0.1
 omegaconf==2.3.1
@@ -153,11 +165,14 @@ pandera==0.37.1
 pandocfilters==1.5.1
 parso==0.8.8
 pathspec==1.1.1
+patsy==1.0.3
 pendulum==3.3.0
 pexpect==4.9.0
 pillow==13.0.0
 platformdirs==4.16.0
+plotly==5.24.1
 pluggy==1.7.0
+polyfactory==3.5.0
 prefect==3.9.9
 prettytable==3.19.0
 prometheus_client==0.27.0
@@ -202,6 +217,7 @@ requests==2.34.2
 requests-oauthlib==2.0.0
 rfc3339-validator==0.1.4
 rich==15.0.0
+rich-click==1.9.9
 rich-rst==2.2.0
 rpds-py==2026.9.1
 ruamel.yaml==0.19.1
@@ -224,7 +240,9 @@ sqlparse==0.6.1
 sqltrie==0.13.0
 stack-data==0.6.3
 starlette==1.11.2
+statsmodels==0.15.0
 tabulate==0.10.0
+tenacity==9.2.1
 text-unidecode==1.3
 threadpoolctl==3.8.0
 toml==0.10.2
@@ -240,16 +258,21 @@ typing-inspect==0.9.0
 typing-inspection==0.4.5
 tzdata==2026.6
 tzlocal==5.4.5
+ujson==6.1.0
 uncalled-for==0.7.0
 urllib3==2.8.1
+uuid6==2025.0.1
 uvicorn==0.58.0
+uvloop==0.24.0
 vine==5.1.0
 voluptuous==0.16.0
+watchdog==7.1.1
 watchfiles==1.3.0
 wcwidth==0.9.6
 websockets==17.4
 Werkzeug==3.1.9
 whenever==0.11.1
+wrapt==2.5.2
 xgboost==3.0.5
 yarl==1.25.1
 zc.lockfile==4.1

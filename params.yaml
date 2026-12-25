@@ -51,6 +51,7 @@ serving:
 orchestration:
   timezone: Asia/Seoul
   schedules:
+    monitor: "0 5 * * *" # every day at 05:00
     refresh-data: "0 3 * * *" # every day at 03:00
     train-challenger: "0 4 * * 1" # Mondays at 04:00
 replay:
@@ -67,6 +68,15 @@ replay:
     dew_point_c: 1.5
     solar_radiation_mj_m2: 0.3
     rainfall_mm: 0.6
+monitoring:
+  # the last week is compared with the training period
+  window_hours: 168
+  # fewer forecasts, or fewer hours with known demand, are not judged
+  min_hours: 120
+  # drifted: further away than 99% of the weeks inside the training period were from the rest of it
+  limit_quantile: 0.99
+  # degraded: not at least this much better than repeating yesterday (as in the registry's gate)
+  min_improvement: 0.10
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

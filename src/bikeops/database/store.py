@@ -1,6 +1,6 @@
 """Write forecasts and actual demand to PostgreSQL, and compare them."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
 
@@ -8,7 +8,7 @@ from sqlalchemy import Engine, create_engine, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from bikeops.database.models import ActualRow, PredictionRow
+from bikeops.database.models import ActualRow, DriftCheckRow, PredictionRow
 
 CHUNK = 1000
 
@@ -76,10 +76,50 @@ class PredictionStore:
             return connection.scalar(select(func.max(ActualRow.time)))
 
     def forget_since(self, start: datetime) -> None:
-        """Delete forecasts for, and demand in, all hours from ``start`` on."""
+        """Delete forecasts for, demand in and checks of all hours from ``start`` on."""
         with self.engine.begin() as connection:
             connection.execute(delete(PredictionRow).where(PredictionRow.forecast_time >= start))
             connection.execute(delete(ActualRow).where(ActualRow.time >= start))
+            connection.execute(delete(DriftCheckRow).where(DriftCheckRow.window_end >= start))
+
+    def forecasts_between(self, start: datetime, end: datetime) -> list[PredictionRow]:
+        """The latest forecast of every model version for every hour, both ends included."""
+        p = PredictionRow
+        query = (
+            select(p)
+            .distinct(p.model_name, p.model_version, p.forecast_time)
+            .where(p.forecast_time.between(start, end))
+            .order_by(p.model_name, p.model_version, p.forecast_time, p.created_at.desc())
+        )
+        with Session(self.engine) as session:
+            return list(session.scalars(query))
+
+    def actuals_between(self, start: datetime, end: datetime) -> list[ActualRow]:
+        query = select(ActualRow).where(ActualRow.time.between(start, end)).order_by(ActualRow.time)
+        with Session(self.engine) as session:
+            return list(session.scalars(query))
+
+    def save_checks(self, checks: list[Any]) -> None:
+        """Checking the same window again replaces the earlier result."""
+        if not checks:
+            return
+        statement = insert(DriftCheckRow).values([asdict(c) for c in checks])
+        keys = [c.name for c in DriftCheckRow.__table__.primary_key]
+        changes = {name: statement.excluded[name] for name in asdict(checks[0]) if name not in keys}
+        with self.engine.begin() as connection:
+            connection.execute(
+                statement.on_conflict_do_update(
+                    index_elements=keys, set_={**changes, "checked_at": func.now()}
+                )
+            )
+
+    def latest_checks(self) -> list[DriftCheckRow]:
+        """The checks of the newest window."""
+        c = DriftCheckRow
+        newest = select(func.max(c.window_end)).scalar_subquery()
+        query = select(c).where(c.window_end == newest).order_by(c.model_name, c.model_version)
+        with Session(self.engine) as session:
+            return list(session.scalars(query))
 
     def recent(self, limit: int) -> list[tuple[PredictionRow, int | None]]:
         """Newest forecasts first, each with the actual demand if it is known."""

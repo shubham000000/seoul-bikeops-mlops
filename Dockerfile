@@ -4,7 +4,9 @@ FROM python:3.11-slim AS build
 WORKDIR /build
 COPY pyproject.toml constraints.txt ./
 # dependencies first: this layer is reused until they change
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > requirements.txt \
+# mlflow-skinny can load and run models; full MLflow adds its server, pyarrow and matplotlib
+RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" \
+        | sed 's/^mlflow/mlflow-skinny/' > requirements.txt \
     && python -m venv /venv \
     && /venv/bin/pip install --no-cache-dir --disable-pip-version-check -r requirements.txt -c constraints.txt \
     # 300 MB that XGBoost only uses with several GPUs
@@ -22,6 +24,10 @@ ENV PATH=/venv/bin:$PATH \
     HOME=/tmp \
     MPLCONFIGDIR=/tmp \
     MLFLOW_DISABLE_TELEMETRY=true
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.source=https://github.com/shubham000000/seoul-bikeops-mlops \
+    org.opencontainers.image.revision=$GIT_COMMIT \
+    org.opencontainers.image.licenses=MIT
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \

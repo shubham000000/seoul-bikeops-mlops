@@ -1,8 +1,11 @@
 # `make up` starts everything; `make db` starts only PostgreSQL, for working outside Docker.
 # Ports are reachable from this computer only, and the password is only a local default.
 x-app: &app
-  image: seoul-bikeops:local
-  build: .
+  image: ${BIKEOPS_IMAGE:-seoul-bikeops:local}
+  build:
+    context: .
+    args:
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
   environment:
     BIKEOPS_DATABASE_URL: postgresql+psycopg://bikeops:${POSTGRES_PASSWORD:-bikeops}@db:5432/bikeops
     BIKEOPS_CHAMPIONS_DIR: /app/models/champions

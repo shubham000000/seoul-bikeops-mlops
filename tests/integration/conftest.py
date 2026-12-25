@@ -38,6 +38,6 @@ def alembic_config(url: str) -> Config:
 def store(database_url):
     s = PredictionStore.connect(database_url)
     with s.engine.begin() as c:
-        c.execute(text("TRUNCATE predictions, actuals"))
+        c.execute(text("TRUNCATE predictions, actuals, drift_checks"))
     yield s
     s.close()

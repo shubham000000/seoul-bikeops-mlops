@@ -1,0 +1,88 @@
+# promtool test rules; run with `make test-alerts`
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - name: a healthy system is silent
+    interval: 15s
+    input_series:
+      - { series: 'up{job="api"}', values: "1x80" }
+      - { series: "bikeops_ready", values: "1x80" }
+      - { series: "bikeops_database_up", values: "1x80" }
+      - { series: "bikeops_forecasts_not_saved_total", values: "0x80" }
+      - { series: 'bikeops_http_requests_total{route="/api/v1/predict", status="200"}', values: "0+15x80" }
+      - { series: 'bikeops_http_request_seconds_bucket{route="/api/v1/predict", le="0.1"}', values: "0+15x80" }
+      - { series: 'bikeops_http_request_seconds_bucket{route="/api/v1/predict", le="+Inf"}', values: "0+15x80" }
+      - { series: 'bikeops_check_status{model_name="m", model_version="1", status="ok"}', values: "1x80" }
+      - { series: 'bikeops_check_status{model_name="m", model_version="1", status="degraded"}', values: "0x80" }
+      - { series: 'bikeops_check_status{model_name="m", model_version="1", status="drift"}', values: "0x80" }
+    promql_expr_test:
+      - { expr: "count(ALERTS)", eval_time: 15m, exp_samples: [] }
+
+  - name: a short restart is not an outage, a longer one is
+    interval: 15s
+    input_series:
+      - { series: 'up{job="api"}', values: "1x3 0x2 1x10 0x20" }
+    alert_rule_test:
+      - { eval_time: 2m, alertname: ApiDown, exp_alerts: [] }
+      - eval_time: 6m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: api }
+            exp_annotations: { summary: The API does not answer, action: "docker compose ps; docker compose logs api" }
+
+  - name: one in ten requests fails
+    interval: 15s
+    input_series:
+      - { series: 'bikeops_http_requests_total{route="/api/v1/predict", status="200"}', values: "0+9x40" }
+      - { series: 'bikeops_http_requests_total{route="/api/v1/predict", status="500"}', values: "0+1x40" }
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing"}'
+        eval_time: 9m
+        exp_samples:
+          - { labels: 'ALERTS{alertname="ManyErrors", alertstate="firing", severity="critical"}', value: 1 }
+
+  - name: a single failure on a quiet day, and mistakes made by the caller, are not an outage
+    interval: 15s
+    input_series:
+      - { series: 'bikeops_http_requests_total{route="/api/v1/predict", status="500"}', values: "0x10 1x30" }
+      - { series: 'bikeops_http_requests_total{route="/api/v1/drift", status="422"}', values: "0+9x40" }
+    promql_expr_test:
+      - { expr: "count(ALERTS)", eval_time: 5m, exp_samples: [] }
+
+  - name: slow forecasts
+    interval: 15s
+    input_series:
+      - { series: 'bikeops_http_request_seconds_bucket{route="/api/v1/predict", le="0.5"}', values: "0+9x60" }
+      - { series: 'bikeops_http_request_seconds_bucket{route="/api/v1/predict", le="1"}', values: "0+10x60" }
+      - { series: 'bikeops_http_request_seconds_bucket{route="/api/v1/predict", le="+Inf"}', values: "0+10x60" }
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing"}'
+        eval_time: 12m
+        exp_samples:
+          - { labels: 'ALERTS{alertname="SlowForecasts", alertstate="firing", severity="warning"}', value: 1 }
+
+  - name: the database stops and forecasts are lost
+    interval: 15s
+    input_series:
+      - { series: "bikeops_database_up", values: "1x4 0x40" }
+      - { series: "bikeops_forecasts_not_saved_total", values: "0x4 2x40" }
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing"}'
+        eval_time: 5m
+        exp_samples:
+          - { labels: 'ALERTS{alertname="DatabaseDown", alertstate="firing", severity="warning"}', value: 1 }
+          - { labels: 'ALERTS{alertname="ForecastsNotSaved", alertstate="firing", severity="warning"}', value: 1 }
+
+  - name: models that are not loaded, degraded, or fed unusual data
+    interval: 15s
+    input_series:
+      - { series: "bikeops_ready", values: "0x20" }
+      - { series: 'bikeops_check_status{model_name="day", model_version="1", status="degraded"}', values: "1x20" }
+      - { series: 'bikeops_check_status{model_name="hour", model_version="1", status="drift"}', values: "1x20" }
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing"}'
+        eval_time: 3m
+        exp_samples:
+          - { labels: 'ALERTS{alertname="ApiNotReady", alertstate="firing", severity="critical"}', value: 1 }
+          - { labels: 'ALERTS{alertname="ModelDegraded", alertstate="firing", severity="warning", model_name="day", model_version="1", status="degraded"}', value: 1 }
+          - { labels: 'ALERTS{alertname="DataDrift", alertstate="firing", severity="warning", model_name="hour", model_version="1", status="drift"}', value: 1 }

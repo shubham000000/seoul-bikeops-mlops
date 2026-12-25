@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 15s
+  # /metrics also asks the database, which may take some seconds to fail
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["api:8000"]

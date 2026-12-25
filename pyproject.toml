@@ -17,6 +17,7 @@ dependencies = [
     "mlflow>=3.5,<4",
     "alembic>=1.13",
     "fastapi>=0.115",
+    "prometheus-client>=0.20",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2",
     "sqlalchemy>=2",

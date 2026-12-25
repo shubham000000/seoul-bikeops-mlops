@@ -62,9 +62,13 @@ jobs:
       - name: Build and start
         run: make up
       - run: python scripts/smoke_test.py
+      - name: Monitoring
+        run: |
+          make test-alerts dashboards
+          python scripts/check_monitoring.py
       - name: Logs
         if: failure()
-        run: docker compose logs --tail 100
+        run: docker compose --profile monitoring logs --tail 100
       - name: Keep the tested image for publishing
         if: github.event_name == 'push'
         run: docker save seoul-bikeops:local | zstd -T0 -o image.tar.zst

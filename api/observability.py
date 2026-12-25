@@ -55,6 +55,15 @@ def add_request_logging(app: FastAPI) -> None:
                 log.exception("unhandled error")
                 response = error_response(request, 500, "internal_error", "something went wrong")
             response.headers["X-Request-ID"] = rid
+            seconds = time.perf_counter() - started
+            route = request.scope.get("route")
+            app.state.metrics.answered(
+                # anyone can send any method or path; only known ones become labels
+                request.method if route else "other",
+                route.path if route else "unknown",
+                response.status_code,
+                seconds,
+            )
             log.info(
                 "request",
                 extra={
@@ -62,7 +71,7 @@ def add_request_logging(app: FastAPI) -> None:
                         "method": request.method,
                         "path": request.url.path,
                         "status": response.status_code,
-                        "ms": round((time.perf_counter() - started) * 1000, 1),
+                        "ms": round(seconds * 1000, 1),
                     }
                 },
             )

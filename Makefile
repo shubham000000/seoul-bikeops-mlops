@@ -1,4 +1,4 @@
-.PHONY: up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -49,6 +49,11 @@ up: export
 up-published: export
 	BIKEOPS_IMAGE=ghcr.io/shubham000000/seoul-bikeops-mlops:latest \
 		docker compose up -d --no-build --pull always --wait api
+
+# a week of simulated live traffic; run it again to continue with the next week
+# more options: make replay ARGS="--days 30 --speed 24 --fresh"
+replay:
+	python -m pipelines.replay $(ARGS)
 
 # known vulnerabilities in the packages inside the image; needs `pip install pip-audit`
 audit:

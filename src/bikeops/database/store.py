@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, func, select, text
+from sqlalchemy import Engine, create_engine, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -69,6 +69,17 @@ class PredictionStore:
                         },
                     )
                 )
+
+    def last_actual(self) -> datetime | None:
+        """The newest hour whose demand is known."""
+        with self.engine.connect() as connection:
+            return connection.scalar(select(func.max(ActualRow.time)))
+
+    def forget_since(self, start: datetime) -> None:
+        """Delete forecasts for, and demand in, all hours from ``start`` on."""
+        with self.engine.begin() as connection:
+            connection.execute(delete(PredictionRow).where(PredictionRow.forecast_time >= start))
+            connection.execute(delete(ActualRow).where(ActualRow.time >= start))
 
     def recent(self, limit: int) -> list[tuple[PredictionRow, int | None]]:
         """Newest forecasts first, each with the actual demand if it is known."""

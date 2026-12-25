@@ -14,12 +14,11 @@ from prefect import flow, get_run_logger, task
 from prefect.artifacts import create_markdown_artifact
 
 from bikeops.config import ROOT, load_params
-from bikeops.database.actuals import actual_rows
+from bikeops.database.actuals import known_actual_rows
 from bikeops.database.store import PredictionStore
 from bikeops.registry.gates import Gate
 from bikeops.registry.registry import CHALLENGER, Registry
 from bikeops.training.tracking import configure
-from bikeops.training.train import load_processed
 
 
 class StageFailed(RuntimeError):
@@ -70,7 +69,7 @@ def save_actuals() -> int:
     if not url:
         get_run_logger().warning("BIKEOPS_DATABASE_URL is not set; actual demand not saved")
         return 0
-    rows = actual_rows(load_processed(load_params()))
+    rows = known_actual_rows(load_params())
     store = PredictionStore.connect(url)
     try:
         store.save_actuals(rows)

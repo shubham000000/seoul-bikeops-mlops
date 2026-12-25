@@ -53,6 +53,20 @@ orchestration:
   schedules:
     refresh-data: "0 3 * * *" # every day at 03:00
     train-challenger: "0 4 * * 1" # Mondays at 04:00
+replay:
+  # first hour of the test period. Demand from here on is "not known yet" until it is replayed
+  start: "2018-10-07 06:00"
+  seed: 7
+  # assumed typical errors of a day-ahead weather forecast (standard deviations), not measured.
+  # rain and sun: relative error, on a log scale
+  weather_error:
+    temperature_c: 1.5
+    humidity_pct: 8
+    wind_speed_ms: 0.8
+    visibility_10m: 300
+    dew_point_c: 1.5
+    solar_radiation_mj_m2: 0.3
+    rainfall_mm: 0.6
 evaluation:
   peak_hours: [8, 17, 18, 19]
   interval_coverage: 0.90

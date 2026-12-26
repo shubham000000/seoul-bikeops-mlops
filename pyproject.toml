@@ -33,7 +33,7 @@ orchestration = [
     "prefect>=3.4,<4",
 ]
 dev = [
-    "seoul-bikeops[orchestration]",
+    "seoul-bikeops[dashboard,orchestration]",
     "hypothesis>=6",
     "pytest>=8",
     "pytest-cov>=5",

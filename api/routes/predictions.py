@@ -96,6 +96,7 @@ def predict(
     store: Store,
     request: Request,
     tasks: BackgroundTasks,
+    what_if: Annotated[bool, Query(description="Only trying: the forecast is not saved.")] = False,
 ) -> PredictResponse:
     """Forecast one hour. Past demand is looked up; send the weather forecast for that hour."""
     started = time.perf_counter()
@@ -103,7 +104,8 @@ def predict(
     prediction = render(forecast, request.app.state.demand_levels)
     metrics = request.app.state.metrics
     count([forecast], metrics)
-    tasks.add_task(save, store, [forecast], [prediction], request.state.request_id, metrics)
+    if not what_if:
+        tasks.add_task(save, store, [forecast], [prediction], request.state.request_id, metrics)
     return PredictResponse(**prediction.model_dump(), latency_ms=elapsed_ms(started))
 
 

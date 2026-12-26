@@ -27,6 +27,28 @@ def get_forecast(day: date) -> pd.DataFrame:
     ).set_index("hour")
 
 
+def try_weather(day: date, hour: int, temperature: float, humidity: int, rain: float) -> int:
+    """Forecast one hour with made-up weather. The API does not save it."""
+    request = {
+        "forecast_time": f"{day}T{hour:02d}:00:00",
+        "horizon_hours": 24,
+        "weather": {
+            "temperature_c": temperature,
+            "humidity_pct": humidity,
+            "dew_point_c": temperature - (100 - humidity) / 5,  # a common rule of thumb
+            "rainfall_mm": rain,
+            # the rest stays the same
+            "wind_speed_ms": 1.5,
+            "visibility_10m": 1800,
+            "solar_radiation_mj_m2": 1.0 if 9 <= hour <= 16 else 0.0,
+            "snowfall_cm": 0,
+        },
+    }
+    answer = httpx.post(f"{API}/api/v1/predict", params={"what_if": True}, json=request, timeout=10)
+    answer.raise_for_status()
+    return answer.json()["predicted_rentals"]
+
+
 st.set_page_config(page_title="Seoul BikeOps", page_icon="🚲")
 st.title("🚲 Seoul bike demand")
 st.info("Historical replay demo: data from 2017 and 2018, not live.")
@@ -40,7 +62,7 @@ day = st.date_input(
 forecast = get_forecast(day)
 
 busiest = forecast["bikes"].idxmax()
-quietest = ...  # your turn
+quietest = forecast["bikes"].idxmin()
 left, right = st.columns(2)
 left.metric(
     "Busiest hour",
@@ -59,3 +81,19 @@ right.metric(
 
 st.subheader("Bikes rented per hour")
 st.line_chart(forecast, y="bikes")
+
+
+st.header("What if the weather changes?")
+hour = st.slider("Hour", 0, 23, 18)
+temperature = st.slider("Temperature (°C)", -15, 38, 18)
+humidity = st.slider("Humidity (%)", 20, 100, 60)
+rain = st.slider("Rain (mm per hour)", 0.0, 20.0, 5.0)
+
+with_rain = try_weather(day, hour, temperature, humidity, rain)
+without_rain = try_weather(day, hour, temperature, humidity, 0)  # your turn
+st.metric(
+    f"Bikes at {hour}:00",
+    with_rain,
+    f"{with_rain - without_rain} because of rain",
+)
+st.caption("Made-up weather for trying things out. These forecasts are not saved.")

@@ -150,6 +150,13 @@ def test_api_forecasts_are_saved_and_scored(store, database_url, df):
         assert client.get("/api/v1/predictions", params={"limit": 0}).status_code == 422
 
 
+def test_what_if_forecasts_are_not_saved(store, database_url, df):
+    with client_for(df, database_url) as client:
+        answer = client.post("/api/v1/predict", params={"what_if": True}, json=body())
+        assert answer.status_code == 200
+        assert client.get("/api/v1/predictions").json()["predictions"] == []
+
+
 def test_actual_rows_are_in_seoul_time(df):
     row = actual_rows(df)[8]
     assert row["time"] == datetime(2017, 11, 30, 23, tzinfo=UTC)  # 1 December, 08:00 in Seoul

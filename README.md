@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 18.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 19.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -56,6 +56,7 @@ make replay    # a week of simulated live traffic; again for the next week
 make monitor   # did the last week change, and is the model still accurate?
 make dashboards        # Grafana at http://127.0.0.1:3000, next to `make up`
 make mlflow    # browse the tracked runs at http://127.0.0.1:5001
+make app       # the web page, at http://localhost:8501, next to `make up`
 make check     # lint + tests
 make notebook  # optional: re-run the exploratory analysis
 ```
@@ -304,6 +305,16 @@ Six weeks are too few to separate the last two. Testing first is still the safer
 
 The check only asks the 24 h model for a forecast.
 
+## Web page
+
+`make app` opens a page made with Streamlit. It only talks to the API.
+
+- **Forecast:** the 24 hours of any day in 2018 up to 30 November, with the busiest and quietest hour.
+- **What if:** change temperature, humidity and rain, and see the effect. These forecasts are not saved, because made-up weather would spoil the accuracy numbers.
+- **Model health:** the error of each model next to that of repeating yesterday.
+
+The model reacts to whether it rains, but hardly to how much. Training included only 5 hours with 20 mm of rain or more, so forecasts for heavy rain are unreliable.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -331,7 +342,7 @@ The check only asks the 24 h model for a forecast.
 | Simulated live traffic | httpx | ✅ done |
 | Drift and accuracy monitoring | Evidently | ✅ done |
 | Operational monitoring and alerts | Prometheus, Grafana | ✅ done |
-| Dashboard | Streamlit | planned |
+| Web page | Streamlit | ✅ done |
 | Load testing | Locust | planned |
 | Containers | Docker Compose | ✅ done |
 | Automated tests ([docs/testing.md](docs/testing.md)) | pytest, Hypothesis | ✅ done |

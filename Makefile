@@ -1,4 +1,4 @@
-.PHONY: dashboards test-alerts monitor replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
+.PHONY: app dashboards test-alerts monitor replay up-published audit test-fast refresh-data train-challenger prefect schedule up down deploy export constraints db actuals api install pipeline register evaluate promote rollback registry data validate train mlflow notebook lint format test check
 
 # the newest cryptography (needed by mlflow) has no wheel for Intel Macs; an older one does
 install:
@@ -149,3 +149,6 @@ test:
 	pytest --cov --cov-report=term-missing
 
 check: lint test
+
+app:
+	streamlit run dashboard/app.py

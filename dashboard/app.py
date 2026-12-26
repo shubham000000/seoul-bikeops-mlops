@@ -53,6 +53,12 @@ st.set_page_config(page_title="Seoul BikeOps", page_icon="🚲")
 st.title("🚲 Seoul bike demand")
 st.info("Historical replay demo: data from 2017 and 2018, not live.")
 
+try:
+    httpx.get(f"{API}/health/ready", timeout=5).raise_for_status()
+except httpx.HTTPError:
+    st.error("The forecast service is not running. Start it with `make up`, then reload.")
+    st.stop()
+
 day = st.date_input(
     "Choose a day",
     value=date(2018, 10, 15),
@@ -90,10 +96,40 @@ humidity = st.slider("Humidity (%)", 20, 100, 60)
 rain = st.slider("Rain (mm per hour)", 0.0, 20.0, 5.0)
 
 with_rain = try_weather(day, hour, temperature, humidity, rain)
-without_rain = try_weather(day, hour, temperature, humidity, 0)  # your turn
+without_rain = try_weather(day, hour, temperature, humidity, 0)
 st.metric(
     f"Bikes at {hour}:00",
     with_rain,
     f"{with_rain - without_rain} because of rain",
 )
 st.caption("Made-up weather for trying things out. These forecasts are not saved.")
+
+
+STATUS = {
+    "ok": "Healthy",
+    "drift": "The data looks unusual",
+    "degraded": "Hardly better than repeating yesterday",
+    "not_enough_data": "Not enough forecasts to judge yet",
+}
+
+st.header("How good are the forecasts?")
+answer = httpx.get(f"{API}/api/v1/drift", timeout=10)
+answer.raise_for_status()
+checks = answer.json()["models"]
+if not checks:
+    st.write("No check yet. Run `make replay` and then `make monitor`.")
+
+for check in checks:
+    with st.container(border=True):
+        st.subheader(check["model_name"])
+        message = STATUS[check["status"]]
+        if check["status"] == "ok":
+            st.success(message)
+        else:
+            st.warning(message)
+        if check["mae"] is not None and check["naive_mae"]:
+            better = 1 - check["mae"] / check["naive_mae"]
+            first, second, third = st.columns(3)
+            first.metric("Average error", f"{check['mae']:.0f} bikes")
+            second.metric("Repeating yesterday", f"{check['naive_mae']:.0f} bikes")
+            third.metric("Better by", f"{better:.0%}")

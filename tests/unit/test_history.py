@@ -76,3 +76,12 @@ def test_times_without_enough_history_are_refused(df):
     for time in (first - HOUR, history.last + 25 * HOUR):
         with pytest.raises(NoHistory, match="available from 2017-12-09 00:00 to 2017-12-21 23:00"):
             history.features(time, config, weather, False)
+
+
+def test_many_hours_at_once_equal_one_by_one(df):
+    config = FeatureConfig.from_params(PARAMS, 24)
+    history = History(df)
+    wanted = [(df["timestamp"][i], *history.recorded(df["timestamp"][i])) for i in (300, 301, 400)]
+    together = history.features_for(wanted, config)
+    alone = [history.features(time, config, weather, day) for time, weather, day in wanted]
+    pd.testing.assert_frame_equal(together, pd.concat(alone, ignore_index=True))

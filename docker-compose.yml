@@ -12,6 +12,7 @@ x-app: &app
     BIKEOPS_CHAMPIONS_DIR: /app/models/champions
     BIKEOPS_ADMIN_TOKEN: ${BIKEOPS_ADMIN_TOKEN:-}
     BIKEOPS_LOG_LEVEL: ${BIKEOPS_LOG_LEVEL:-INFO}
+    OMP_THREAD_LIMIT: "1" # many requests at once: one calculation thread each
   volumes:
     - ./data/processed:/app/data/processed:ro
     - ./models/champions:/app/models/champions:ro

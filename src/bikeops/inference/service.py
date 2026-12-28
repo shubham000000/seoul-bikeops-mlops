@@ -60,11 +60,10 @@ class ForecastService:
         for horizon in {q.horizon for q in queries}:
             champion = champions[horizon]
             group = [(i, q) for i, q in enumerate(queries) if q.horizon == horizon]
-            rows = [
-                self.history.features(q.time, champion.config, q.weather, q.is_holiday)
-                for _, q in group
-            ]
-            out = champion.predict(pd.concat(rows, ignore_index=True))
+
+            wanted = [(q.time, q.weather, q.is_holiday) for _, q in group]
+            out = champion.predict(self.history.features_for(wanted, champion.config))
+
             for (i, q), p in zip(group, out.itertuples(index=False), strict=True):
                 results[i] = Forecast(q, p.forecast, p.low, p.high, champion)
         return [results[i] for i in range(len(queries))]

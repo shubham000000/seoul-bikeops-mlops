@@ -350,7 +350,7 @@ On Thursday 8 November at 18:00, humidity (−596 bikes) and rain (−397) broug
 - **Walk-forward tuning.** Settings are chosen on expanding windows inside the training period, with a gap for demand that would not be known yet.
 - **No leakage.** Every demand feature is shifted by the forecast horizon before it is aggregated. A test corrupts all data after the forecast time and checks that no feature changes.
 
-## ## What is included.
+## What is included
 
 | Stage | Tools | State |
 |---|---|---|

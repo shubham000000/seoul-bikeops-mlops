@@ -45,6 +45,9 @@ dashboard = [
     "pyarrow<24",
     "streamlit>=1.40",
 ]
+load = [
+    "locust>=2.40",
+]
 notebook = [
     "ipykernel>=6",
     "matplotlib>=3.8",

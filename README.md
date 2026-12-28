@@ -2,7 +2,7 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 19.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
+> **Status: Day 20.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
 
 ## Problem
 
@@ -153,7 +153,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/predict -H 'Content-Type: application/
 - **No peeking.** Everything after the moment a forecast is made is cut off before features are computed, also for requests about the past.
 - **Failures are contained.** Without a model the service starts, stays live and reports that it is not ready. A failed reload keeps the old models.
 - **Traceable.** Every answer carries a request ID, which also appears in the JSON logs, and the version of the model that made it.
-- **Latency:** median 41 ms and 95th percentile 56 ms for single requests sent one after another with saving switched on, on a 2018-era dual-core laptop that also runs the database. Load testing is planned.
+- **Latency:** median 41 ms and 95th percentile 56 ms for single requests sent one after another with saving switched on, on a 2018-era dual-core laptop that also runs the database. Many visitors at once: see [load testing](docs/performance.md).
 
 Limits: it replays history up to 30 November 2018, assumes the service is open, and has no rate limiting yet.
 
@@ -343,7 +343,7 @@ The model reacts to whether it rains, but hardly to how much. Training included 
 | Drift and accuracy monitoring | Evidently | ✅ done |
 | Operational monitoring and alerts | Prometheus, Grafana | ✅ done |
 | Web page | Streamlit | ✅ done |
-| Load testing | Locust | planned |
+| Load testing and recovery ([docs/performance.md](docs/performance.md)) | Locust | ✅ done |
 | Containers | Docker Compose | ✅ done |
 | Automated tests ([docs/testing.md](docs/testing.md)) | pytest, Hypothesis | ✅ done |
 | CI: tests, and the full system in containers | GitHub Actions | ✅ done |

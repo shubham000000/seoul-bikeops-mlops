@@ -2,7 +2,26 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
-> **Status: Day 20.** Ingestion, exploratory analysis, data validation, features, model training, experiment tracking, a reproducible DVC pipeline, a model registry, a prediction API, a prediction history in PostgreSQL, a Docker Compose setup, scheduled workflows, a replay of live traffic, drift monitoring and an operations dashboard are in, with tests. The sections below marked *planned* are not built yet.
+![The web page: a 24-hour forecast with the busiest and quietest hour](docs/images/app.png)
+
+**In short**
+
+- **Accuracy:** 66% better than the best simple rule for the next hour, and 32% better a day ahead. Both assume a perfect weather forecast; see [Results](#results).
+- **Safe updates:** a new model must pass quality gates, a person approves it, and a failed release is rolled back automatically.
+- **Keeps working:** if the database stops, forecasts continue. See [load testing and recovery](docs/performance.md).
+- **Tested:** about 200 tests, and every pull request trains the models and starts the whole system.
+
+```mermaid
+flowchart LR
+    A[Data and checks] --> B[Training]
+    B --> C[Model registry]
+    C -->|quality gates and approval| D[Prediction API]
+    D --> E[Web page]
+    D --> F[(PostgreSQL)]
+    F --> G[Drift checks]
+    D --> H[Prometheus and Grafana]
+    G -->|a person decides| B
+```
 
 ## Problem
 
@@ -122,7 +141,7 @@ A challenger is promoted only if it passes every gate:
 
 The limits are in `params.yaml`. The gates use validation scores only: promoting by test score would gradually turn the test period into a second validation period. Promotion and rollback only move an alias, and the previous champion is smoke-tested before it is restored.
 
-A champion and challenger scored on different data are refused as not comparable. Scoring both again on new data comes with retraining, which is planned.
+A champion and challenger scored on different data are refused as not comparable. The [retraining experiment](#retraining-and-rollback) compares both on new weeks, but the weekly workflow does not do this yet.
 
 ## Prediction API
 
@@ -315,6 +334,14 @@ The check only asks the 24 h model for a forecast.
 
 The model reacts to whether it rains, but hardly to how much. Training included only 5 hours with 20 mm of rain or more, so forecasts for heavy rain are unreliable.
 
+## Explaining the forecasts
+
+`python scripts/explain_model.py` splits each day-ahead forecast into the effect of every input (SHAP values).
+
+![Bar chart: demand 24 hours and one week earlier move the forecast most, followed by temperature and humidity](docs/images/shap.png)
+
+On Thursday 8 November at 18:00, humidity (−596 bikes) and rain (−397) brought the forecast down to 38 bikes; 40 were rented. SHAP shows what the model uses, not what causes demand: humidity may partly stand in for rain.
+
 ## Design decisions
 
 - **Bad data stops the pipeline.** A batch with impossible values, missing hours or duplicates is quarantined with a JSON report, and the last good output stays in place. Suspect but recoverable readings, such as the 17 hours with 0% humidity, raise a warning instead.
@@ -323,7 +350,7 @@ The model reacts to whether it rains, but hardly to how much. Training included 
 - **Walk-forward tuning.** Settings are chosen on expanding windows inside the training period, with a gap for demand that would not be known yet.
 - **No leakage.** Every demand feature is shifted by the forecast horizon before it is aggregated. A test corrupts all data after the forecast time and checks that no feature changes.
 
-## Roadmap
+## ## What is included.
 
 | Stage | Tools | State |
 |---|---|---|
@@ -333,7 +360,7 @@ The model reacts to whether it rains, but hardly to how much. Training included 
 | Data and pipeline versioning | DVC | ✅ done |
 | Features, leakage-tested | pandas | ✅ done |
 | Training and evaluation | scikit-learn, XGBoost | ✅ done |
-| Explainability | SHAP | planned |
+| Explainability | SHAP values from XGBoost | ✅ done |
 | Experiment tracking | MLflow | ✅ done |
 | Model registry (champion/challenger, rollback) | MLflow | ✅ done |
 | Orchestration | Prefect | ✅ done |
@@ -348,7 +375,7 @@ The model reacts to whether it rains, but hardly to how much. Training included 
 | Automated tests ([docs/testing.md](docs/testing.md)) | pytest, Hypothesis | ✅ done |
 | CI: tests, and the full system in containers | GitHub Actions | ✅ done |
 | CD: publish the tested image | GitHub Actions, GHCR | ✅ done |
-| CD: deploy to a public demonstration | | planned |
+
 
 ## Repository layout
 
@@ -358,9 +385,16 @@ src/bikeops/   ingestion · validation · features · training · evaluation
 api/           FastAPI service          dashboard/   Streamlit app
 pipelines/     Prefect flows            monitoring/  Prometheus + Grafana config
 tests/         unit · integration · model · load
-configs/  docs/  migrations/  notebooks/
+scripts/  docs/  migrations/  notebooks/
 params.yaml    all pipeline parameters
 ```
+
+## What I learned
+
+- The hardest part was making the API fast without changing its answers. A whole-day forecast took 22 seconds with 50 visitors, because the same features were calculated 24 times. Now they are calculated once, the median wait is under 1 second, and the forecasts are exactly the same.
+- I was surprised that a model can look good on average and still have bad weeks. The day-ahead model beats the best simple rule by 32% over the whole test period, but in some weeks it was hardly better than repeating yesterday. I only saw this because I checked every week separately.
+- With more time, I would use real weather forecasts and more than one year of data. The model has seen only 5 hours of very heavy rain, so I do not trust its forecasts for such days.
+
 
 ## License
 

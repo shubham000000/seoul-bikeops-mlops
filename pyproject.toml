@@ -1,6 +1,6 @@
 [project]
 name = "seoul-bikeops"
-version = "0.1.0"
+version = "1.0.0"
 description = "End-to-end MLOps platform for hourly Seoul public bicycle demand forecasting"
 readme = "README.md"
 license = { text = "MIT" }

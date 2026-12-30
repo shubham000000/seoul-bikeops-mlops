@@ -2,7 +2,11 @@
 
 End-to-end MLOps platform that forecasts **hourly citywide demand for Seoul's public bicycles (따릉이)**: data validation, leakage-safe features, experiment tracking, a model registry with champion/challenger promotion and rollback, a FastAPI prediction service, drift monitoring and CI/CD. Built to run at ₩0.
 
+Built with [Claude Code](https://claude.com/claude-code).
+
 ![The web page: a 24-hour forecast with the busiest and quietest hour](docs/images/app.png)
+
+🌐 **[Try it in your browser](https://shubham000000.github.io/seoul-bikeops-mlops/)** · ▶️ **[Watch the 1-minute demo](https://youtu.be/ydse4UA6Sv4)**
 
 **In short**
 

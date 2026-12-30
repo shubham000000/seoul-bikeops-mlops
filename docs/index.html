@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seoul BikeOps</title>
+<meta name="description" content="Hourly forecasts for Seoul's public bikes. The model runs in your browser. Historical data from 2017 and 2018.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230a6b3d'/><path d='M2 11l4-5 3 3 5-6' stroke='white' stroke-width='2' fill='none'/></svg>">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101512);--ink:light-dark(#141a16,#eef3ef);--soft:light-dark(#56615a,#a9b5ad);
+--rule:light-dark(#dde3de,#2b342e);--line:light-dark(#0a7a45,#3fbf7f);--range:light-dark(#d9eee2,#1b3a29);--panel:light-dark(#f3f7f4,#18201b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+header{background:#0a5c35;color:#fff}
+header a{color:#fff}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin:0 0 12px;letter-spacing:-.02em}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 8px}
+p{max-width:68ch;margin:0 0 12px}
+.soft{color:var(--soft)}
+.links{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px}
+a{color:var(--line);text-underline-offset:3px}
+.links a{padding:10px 0}
+label{display:block;font-weight:600}
+input[type=date]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:9px 12px;height:46px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--soft);border-radius:8px;height:46px;min-width:46px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:18px 0 22px}
+.nums{display:flex;flex-wrap:wrap;gap:16px 56px;margin:0 0 18px}
+.nums dt{color:var(--soft)}
+.nums dd{margin:0;font-size:32px;font-weight:650;line-height:1.2}
+.nums small{font-size:16px;font-weight:400;color:var(--soft)}
+#chart{display:block;width:100%;height:320px;touch-action:pan-y}
+#tip{min-height:1.6em;font-weight:600;margin:6px 0 0}
+.what{background:var(--panel)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px 64px;margin-top:22px}
+.slider{margin-bottom:14px}
+.slider span{display:flex;justify-content:space-between;font-weight:600}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--line)}
+#bikes{font-size:clamp(56px,9vw,88px);font-weight:700;line-height:1;margin:6px 0 10px;letter-spacing:-.03em}
+.model{padding:18px 0;border-top:1px solid var(--rule)}
+.bar{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
+.bar i{display:block;height:20px;border-radius:0 4px 4px 0;background:var(--soft)}
+.bar.ours i{background:var(--line)}
+.bar div{display:flex;align-items:center;gap:10px}
+.bar b{white-space:nowrap}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:4px 18px 4px 0;border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;padding:10px 0}
+footer{border-top:1px solid var(--rule);font-size:15px}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}.out{order:-1}.bar{grid-template-columns:minmax(0,1fr);gap:2px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>How many bikes will Seoul rent, hour by hour?</h1>
+  <p>Pick a day in 2018 and see the forecast made the evening before. Then change the weather: the model runs right here in your browser.</p>
+  <p><strong>Historical replay:</strong> the data is from 2017 and 2018, not live.</p>
+  <nav class="links"><a href="https://github.com/shubham000000/seoul-bikeops-mlops">Code and full results on GitHub</a><a href="#weather">Change the weather</a><a href="#good">How good is it?</a></nav>
+</div></header>
+
+<main>
+<section class="band"><div class="in">
+  <h2 id="dayname">Loading the forecasts…</h2>
+  <div class="row">
+    <div><label for="day">Choose a day</label><input type="date" id="day" min="2018-01-01" max="2018-11-30" value="2018-10-15"></div>
+    <button id="prev" aria-label="Previous day">←</button><button id="next" aria-label="Next day">→</button>
+  </div>
+  <dl class="nums">
+    <div><dt>Busiest hour</dt><dd id="busy">–</dd></div>
+    <div><dt>Quietest hour</dt><dd id="quiet">–</dd></div>
+    <div><dt>Whole day</dt><dd id="total">–</dd></div>
+  </dl>
+  <svg id="chart" role="img" tabindex="0" aria-label="Line chart of the forecast for each hour. Use the left and right arrow keys to read single hours."></svg>
+  <p id="tip" aria-live="polite"></p>
+  <p class="soft">Line: forecast of bikes rented per hour. Shaded: the range meant to hold 90% of real values; in the test it held 87% to 95%. <span id="seen"></span></p>
+  <details><summary>Show the numbers as a table</summary><table><thead><tr><th>Hour</th><th>Forecast</th><th>Low</th><th>High</th></tr></thead><tbody id="rows"></tbody></table></details>
+</div></section>
+
+<section class="band what" id="weather"><div class="in">
+  <h2>What if the weather changes?</h2>
+  <p class="soft">Made-up weather for the day you chose, a day ahead. Wind, sunshine and visibility stay at typical values.</p>
+  <div class="two">
+    <div id="sliders"></div>
+    <div class="out" aria-live="polite">
+      <div id="label">Bikes at 18:00</div>
+      <div id="bikes">–</div>
+      <p id="effect"></p>
+      <p class="soft">The model notices whether it rains, but hardly how much: it saw only 5 hours with 20 mm or more.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="good"><div class="in">
+  <h2>How good are the forecasts?</h2>
+  <p>Average error per hour on 1,218 hours the model never saw (7 October to 30 November 2018), next to simply repeating yesterday. Shorter is better.</p>
+  <div id="models"></div>
+  <p class="soft">These errors assume a perfect weather forecast, so real use would be less accurate. The day-ahead model is also uneven: in four of five weeks checked by the monitoring, it was hardly better than repeating yesterday.</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="in">
+  <p>Data: <a href="https://archive.ics.uci.edu/dataset/560/seoul+bike+sharing+demand">Seoul Bike Sharing Demand</a>, UCI Machine Learning Repository, CC BY 4.0. Forecasts were calculated from it. This is a portfolio project, not an official Seoul service.</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id), n=x=>x.toLocaleString("en-US"), clock=h=>h+":00";
+const START=Date.UTC(2018,0,1), DAY=864e5;
+const SLIDERS=[["hour","Hour",0,23,1,18,v=>clock(v)],["temp","Temperature",-15,38,1,18,v=>v+" °C"],["hum","Humidity",20,100,1,60,v=>v+"%"],["rain","Rain per hour",0,20,.5,5,v=>v+" mm"]];
+$("sliders").innerHTML=SLIDERS.map(([id,name,lo,hi,step,v])=>`<div class="slider"><label for="${id}"><span>${name}<output id="${id}-out"></output></span></label><input type="range" id="${id}" min="${lo}" max="${hi}" step="${step}" value="${v}"></div>`).join("");
+let data, day="2018-10-15", picked=null;
+
+// the same calculation as XGBoost: follow each tree to a leaf and add the leaves up
+function forecast(values){
+  const m=data.model; let sum=m.base;
+  for(const t of m.trees){
+    let i=0;
+    while(t.left[i]!==-1){
+      const v=values[t.feature[i]];
+      i=(v===null?t.missing_left[i]:Math.fround(v)<Math.fround(t.split[i]))?t.left[i]:t.right[i];
+    }
+    sum+=t.split[i];
+  }
+  return Math.max(0,Math.round(sum));
+}
+function tryWeather(date,hour,temp,hum,rain){
+  const known=data.known[(Date.parse(date)-START)/DAY*24+hour];
+  const all={temperature_c:temp,humidity_pct:hum,dew_point_c:temp-(100-hum)/5,rainfall_mm:rain,wind_speed_ms:1.5,visibility_10m:1800,solar_radiation_mj_m2:hour>=9&&hour<=16?1:0,snowfall_cm:0};
+  data.known_features.forEach((f,i)=>all[f]=known[i]);
+  return forecast(data.model.features.map(f=>all[f]));
+}
+window.tryWeather=tryWeather;
+
+function weather(){
+  for(const s of SLIDERS)$(s[0]+"-out").textContent=s[6](+$(s[0]).value);
+  if(!data)return;
+  const [h,t,u,r]=SLIDERS.map(s=>+$(s[0]).value), wet=tryWeather(day,h,t,u,r), dry=tryWeather(day,h,t,u,0), d=wet-dry;
+  $("label").textContent="Bikes at "+clock(h); $("bikes").textContent=n(wet);
+  $("effect").textContent=r===0?"No rain.":d===0?"Rain makes no difference here.":`${n(Math.abs(d))} ${d<0?"fewer":"more"} than without rain (${n(dry)}).`;
+}
+function draw(){
+  if(!data)return;
+  const f=data.forecasts[day], s=$("chart"), W=s.clientWidth, H=320, L=48, R=12, T=14, B=30;
+  const top=Math.max(...f.map(x=>x[2])), step=[50,100,200,500,1000,2000].find(k=>top/k<=6)||2000, max=Math.max(step,Math.ceil(top/step)*step);
+  const x=h=>L+h/23*(W-L-R), y=v=>T+(1-v/max)*(H-T-B); let o="";
+  for(let v=0;v<=max;v+=step)o+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${n(v)}</text>`;
+  for(let h=0;h<24;h+=W<500?6:3)o+=`<text x="${x(h)}" y="${H-8}" text-anchor="middle">${clock(h)}</text>`;
+  o+=`<polygon fill="var(--range)" points="${f.map((p,h)=>x(h)+","+y(p[2])).join(" ")} ${f.map((p,h)=>x(h)+","+y(p[1])).reverse().join(" ")}"/>`;
+  o+=`<polyline fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round" points="${f.map((p,h)=>x(h)+","+y(p[0])).join(" ")}"/>`;
+  if(picked!==null)o+=`<line x1="${x(picked)}" x2="${x(picked)}" y1="${T}" y2="${H-B}" stroke="var(--soft)"/><circle cx="${x(picked)}" cy="${y(f[picked][0])}" r="6" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`;
+  s.innerHTML=`<g fill="var(--soft)" font-size="13">${o}</g>`;
+  $("tip").textContent=picked===null?"Move over the chart to read an hour.":`${clock(picked)}: ${n(f[picked][0])} bikes, range ${n(f[picked][1])} to ${n(f[picked][2])}`;
+}
+function show(d){
+  if(!data||!data.forecasts[d])return;
+  day=d; picked=null; const f=data.forecasts[d], v=f.map(p=>p[0]), hi=v.indexOf(Math.max(...v)), lo=v.indexOf(Math.min(...v));
+  $("day").value=d; $("prev").disabled=d==="2018-01-01"; $("next").disabled=d==="2018-11-30";
+  $("dayname").textContent=new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+  const put=(id,big,small)=>{$(id).textContent=big+" ";const e=document.createElement("small");e.textContent=small;$(id).append(e)};
+  put("busy",clock(hi),n(v[hi])+" bikes"); put("quiet",clock(lo),n(v[lo])+" bikes"); put("total",n(v.reduce((a,b)=>a+b)),"bikes");
+  $("seen").textContent=d<"2018-10-07"?"The model was trained on this period, so it looks better here than it would on new days.":"The model never saw this day in training.";
+  $("rows").innerHTML=f.map((p,h)=>`<tr><td>${clock(h)}</td>${p.map(k=>`<td>${n(k)}</td>`).join("")}</tr>`).join("");
+  draw(); weather();
+}
+const move=k=>show(new Date(Date.parse(day)+k*DAY).toISOString().slice(0,10));
+$("day").onchange=e=>show(e.target.value); $("prev").onclick=()=>move(-1); $("next").onclick=()=>move(1);
+$("sliders").oninput=weather;
+$("chart").onpointermove=$("chart").onpointerdown=e=>{const b=$("chart").getBoundingClientRect();picked=Math.min(23,Math.max(0,Math.round((e.clientX-b.left-48)/(b.width-60)*23)));draw()};
+$("chart").onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();picked=Math.min(23,Math.max(0,(picked??(k>0?-1:24))+k));draw()}};
+const ro=new ResizeObserver(draw); ro.observe($("chart"));
+weather();
+fetch("data.json").then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>{
+  data=j;
+  $("models").innerHTML=[["1","One hour ahead"],["24","A day ahead"]].map(([h,name])=>{const s=j.scores[h];
+    const bar=(c,t,v)=>`<div class="bar ${c}"><span>${t}</span><div><i style="width:${v/s.simple_rule*75}%"></i><b>${Math.round(v)} bikes</b></div></div>`;
+    return `<div class="model"><h3 style="margin:0">${name}: ${Math.round((1-s.model/s.simple_rule)*100)}% better</h3>${bar("ours","This model",s.model)}${bar("","Repeating yesterday",s.simple_rule)}</div>`}).join("");
+  show(day);
+}).catch(()=>{$("dayname").textContent="The forecasts could not be loaded. Please reload the page."});
+}
+</script>
+</body>
+</html>
